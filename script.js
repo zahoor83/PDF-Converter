@@ -486,14 +486,15 @@ function initTabs() {
         }
 
         this.items.push({
-          id: uid(),
-          file,
-          status: "queued",
-          blob: null,
-          outName: "",
-          message: "",
-          justFinished: false
-        });
+  id: uid(),
+  file,
+  displayName: file.name,
+  status: "queued",
+  blob: null,
+  outName: "",
+  message: "",
+  justFinished: false
+});
 
         added++;
       });
@@ -657,16 +658,108 @@ function initTabs() {
           "file-meta";
 
         const name =
-          document.createElement("div");
+  document.createElement("div");
 
-        name.className =
-          "file-name";
+name.className =
+  "file-name-edit";
 
-        name.textContent =
-          item.file.name;
+const nameInput =
+  document.createElement("input");
 
-        name.title =
-          item.file.name;
+nameInput.type = "text";
+
+nameInput.className =
+  "file-name-input";
+
+nameInput.value =
+  item.displayName ||
+  item.file.name;
+
+nameInput.title =
+  "Click to rename file";
+
+nameInput.setAttribute(
+  "aria-label",
+  `Rename ${item.file.name}`
+);
+
+const originalExtension =
+  extOf(item.file.name);
+
+const saveName = () => {
+  let value =
+    nameInput.value.trim();
+
+  if (!value) {
+    value =
+      item.displayName ||
+      item.file.name;
+  }
+
+  const typedExtension =
+    extOf(value);
+
+  if (
+    originalExtension &&
+    typedExtension !== originalExtension
+  ) {
+    value =
+      value.replace(
+        /\.[^.]+$/,
+        ""
+      );
+
+    value +=
+      "." + originalExtension;
+  }
+
+  item.displayName =
+    safeFilename(value);
+
+  nameInput.value =
+    item.displayName;
+
+  const baseName =
+    item.displayName.replace(
+      /\.[^.]+$/,
+      ""
+    );
+
+  item.outName =
+    safeFilename(
+      baseName + ".pdf"
+    );
+};
+
+nameInput.addEventListener(
+  "blur",
+  saveName
+);
+
+nameInput.addEventListener(
+  "keydown",
+  event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+
+      saveName();
+
+      nameInput.blur();
+    }
+
+    if (event.key === "Escape") {
+      nameInput.value =
+        item.displayName ||
+        item.file.name;
+
+      nameInput.blur();
+    }
+  }
+);
+
+name.appendChild(
+  nameInput
+);
 
         const sub =
           document.createElement("div");
