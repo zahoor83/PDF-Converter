@@ -1,6 +1,6 @@
 /* =========================================================
    PRESS & BIND — PDF CONVERTER
-   Main Stylesheet
+   Main Stylesheet — Clean Updated Version
    ========================================================= */
 
 :root {
@@ -22,6 +22,10 @@
 
   --success: #2f6f4e;
   --danger: #a83232;
+
+  /* App light pink */
+  --active-pink: #f8dce8;
+  --active-pink-border: #f1bfd3;
 
   --shadow-sm: 0 4px 14px rgba(17, 24, 39, 0.07);
   --shadow-md: 0 12px 30px rgba(17, 24, 39, 0.1);
@@ -277,7 +281,7 @@ a {
   border: 0;
   border-right: 1px solid var(--line);
 
-  background: transparent;
+  background: var(--white);
 
   color: var(--muted);
 
@@ -292,20 +296,39 @@ a {
 
   letter-spacing: 0.03em;
 
-  transition: var(--transition);
+  cursor: pointer;
+
+  transition:
+    background-color var(--transition),
+    color var(--transition),
+    border-color var(--transition);
 }
 
+/* Hover */
 .tab:hover {
-  background: var(--paper);
+  background: var(--active-pink);
   color: var(--ink);
+  border-color: var(--active-pink-border);
 }
 
-.tab.active {
-  background: var(--paper);
+/* Selected tab */
+.tab.active,
+.tab[aria-selected="true"] {
+  background: var(--active-pink);
   color: var(--ink);
+  border-color: var(--active-pink-border);
 }
 
-.tab.active::after {
+/* Selected tab stays light pink on hover */
+.tab.active:hover,
+.tab[aria-selected="true"]:hover {
+  background: var(--active-pink);
+  color: var(--ink);
+  border-color: var(--active-pink-border);
+}
+
+.tab.active::after,
+.tab[aria-selected="true"]::after {
   content: "";
 
   position: absolute;
@@ -433,6 +456,8 @@ a {
 
   border-radius: var(--radius-lg);
 
+  cursor: pointer;
+
   transition:
     border-color var(--transition),
     background var(--transition),
@@ -472,6 +497,10 @@ a {
 
   box-shadow: var(--shadow-md);
 }
+
+/* =========================================================
+   DROPZONE ART
+   ========================================================= */
 
 .dropzone-art {
   position: relative;
@@ -568,6 +597,65 @@ a {
   font-size: 12px;
 }
 
+/* =========================================================
+   UPLOAD PLUS
+   ========================================================= */
+
+.dropzone-content {
+  text-align: center;
+}
+
+.upload-plus {
+  width: 64px;
+  height: 64px;
+
+  margin: 0 auto 14px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+
+  background: transparent;
+  color: var(--ink);
+
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.upload-plus:hover {
+  transform: scale(1.08);
+
+  background-color: var(--active-pink);
+
+  color: var(--ink);
+
+  border-color: var(--active-pink-border);
+
+  box-shadow:
+    0 0 0 5px rgba(248, 220, 232, 0.45);
+}
+
+.upload-plus:active {
+  transform: scale(0.96);
+}
+
+/* =========================================================
+   DROPZONE TEXT
+   ========================================================= */
+
 .dropzone-title {
   margin: 0;
 
@@ -578,7 +666,13 @@ a {
   font-weight: 500;
 }
 
-.dropzone-sub {
+.dropzone-content .dropzone-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dropzone-sub,
+.dropzone-subtitle {
   margin: 6px 0 0;
 
   color: var(--muted);
@@ -596,6 +690,11 @@ a {
   font-size: 10px;
 
   letter-spacing: 0.05em;
+}
+
+.dropzone-content .dropzone-formats {
+  font-size: 12px;
+  opacity: 0.55;
 }
 
 /* =========================================================
@@ -965,6 +1064,8 @@ code {
 
   font-size: 11px;
   font-weight: 700;
+
+  cursor: pointer;
 }
 
 .text-button:hover:not(:disabled) {
@@ -1109,6 +1210,8 @@ code {
   border-radius: 5px;
 
   font-size: 14px;
+
+  cursor: pointer;
 
   transition: var(--transition);
 }
@@ -1572,6 +1675,22 @@ body.dark .tabs {
   background: #151b24;
 }
 
+body.dark .tab {
+  background: #151b24;
+  color: #9ca3af;
+  border-color: #374151;
+}
+
+body.dark .tab:hover,
+body.dark .tab.active,
+body.dark .tab[aria-selected="true"],
+body.dark .tab.active:hover,
+body.dark .tab[aria-selected="true"]:hover {
+  background: #2a2028;
+  color: #f3f4f6;
+  border-color: #59424e;
+}
+
 body.dark .dropzone {
   background: rgba(24, 32, 44, 0.8);
 
@@ -1623,8 +1742,22 @@ body.dark .sheet {
 }
 
 body.dark .dropzone-sub,
+body.dark .dropzone-subtitle,
 body.dark .panel-heading p {
   color: #9ca3af;
+}
+
+body.dark .upload-plus {
+  color: #f3f4f6;
+  border-color: #f3f4f6;
+}
+
+body.dark .upload-plus:hover {
+  background: #2a2028;
+  color: #f3f4f6;
+  border-color: #59424e;
+  box-shadow:
+    0 0 0 5px rgba(248, 220, 232, 0.08);
 }
 
 /* =========================================================
@@ -1724,6 +1857,10 @@ body.dark .panel-heading p {
 
   .dropzone-title {
     font-size: 25px;
+  }
+
+  .dropzone-content .dropzone-title {
+    font-size: 18px;
   }
 
   .options-card {
@@ -1870,197 +2007,4 @@ body.dark .panel-heading p {
 
     padding: 0;
   }
-}
-.upload-plus {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 2px solid currentColor;
-  border-radius: 50%;
-
-  font-size: 42px;
-  font-weight: 300;
-  line-height: 1;
-
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease;
-}
-
-.dropzone:hover .upload-plus {
-  transform: scale(1.08);
-}
-
-.dropzone-content {
-  text-align: center;
-}
-
-.dropzone-title {
-  font-weight: 600;
-  font-size: 18px;
-}
-
-.dropzone-subtitle {
-  margin-top: 5px;
-  opacity: 0.65;
-}
-
-.dropzone-formats {
-  margin-top: 12px;
-  font-size: 12px;
-  opacity: 0.55;
-}
-.upload-plus {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 2px solid currentColor;
-  border-radius: 50%;
-
-  font-size: 42px;
-  font-weight: 300;
-  line-height: 1;
-
-  cursor: pointer;
-
-  transition:
-    transform 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease;
-}
-
-/* Mouse plus ke upar aaye */
-.upload-plus:hover {
-  cursor: pointer;
-  transform: scale(1.08);
-  background-color: currentColor;
-  color: white;
-  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.08);
-}
-
-/* Click karte waqt */
-.upload-plus:active {
-  transform: scale(0.96);
-}
-.upload-plus {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 2px solid currentColor;
-  border-radius: 50%;
-
-  font-size: 42px;
-  font-weight: 300;
-  line-height: 1;
-
-  cursor: pointer;
-
-  transition:
-    transform 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease;
-}
-
-.upload-plus:hover {
-  cursor: pointer;
-  transform: scale(1.08);
-  background-color: currentColor;
-  color: white;
-  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.08);
-}
-
-.upload-plus:active {
-  transform: scale(0.96);
-}
-
-.dropzone {
-  cursor: pointer;
-}
-.upload-plus {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 2px solid currentColor;
-  border-radius: 50%;
-
-  font-size: 42px;
-  font-weight: 300;
-  line-height: 1;
-
-  cursor: pointer;
-
-  transition:
-    transform 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease;
-}
-
-.upload-plus:hover {
-  cursor: pointer;
-  transform: scale(1.08);
-  background-color: currentColor;
-  color: white;
-  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.08);
-}
-
-.upload-plus:active {
-  transform: scale(0.96);
-}
-
-.dropzone {
-  cursor: pointer;
-}
-.tab {
-  background: white;
-  color: #111;
-  border: 1px solid #ddd;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-/* Selected tab */
-.tab[aria-selected="true"] {
-  background: #f8dce8;
-  color: #111;
-  border-color: #f1bfd3;
-}
-
-/* Hover */
-.tab:hover {
-  background: #f8dce8;
-  color: #111;
-  border-color: #f1bfd3;
-}
-
-/* Selected tab stays light pink */
-.tab[aria-selected="true"]:hover {
-  background: #f8dce8;
-  color: #111;
-  border-color: #f1bfd3;
 }

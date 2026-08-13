@@ -28,7 +28,8 @@
   const state = {
     sessionCount: 0,
     cancelling: false,
-    activeWorkspace: null
+    activeWorkspace: null,
+    initialized: false
   };
 
   function uid() {
@@ -46,17 +47,19 @@
   }
 
   function formatBytes(bytes) {
-    if (bytes < 1024) return `${bytes} B`;
+    const size = Number(bytes) || 0;
 
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
+    if (size < 1024) return `${size} B`;
+
+    if (size < 1024 * 1024) {
+      return `${(size / 1024).toFixed(1)} KB`;
     }
 
-    if (bytes < 1024 * 1024 * 1024) {
-      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    if (size < 1024 * 1024 * 1024) {
+      return `${(size / (1024 * 1024)).toFixed(2)} MB`;
     }
 
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
   function safeFilename(name) {
@@ -70,22 +73,38 @@
   }
 
   function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
+    if (!blob) return;
 
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
-    link.download = filename;
+    link.download = safeFilename(filename || "download");
 
     document.body.appendChild(link);
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 5000);
   }
 
-  function downloadBytes(bytes, filename, type = "application/pdf") {
+  function downloadBytes(
+    bytes,
+    filename,
+    type = "application/pdf"
+  ) {
+    if (!bytes) return;
+
     const blob = new Blob([bytes], { type });
     downloadBlob(blob, filename);
+  }
+
+  function delay(ms = 0) {
+    return new Promise(resolve => {
+      setTimeout(resolve, ms);
+    });
   }
 
 
@@ -100,9 +119,9 @@
 
     if (!element) return;
 
-    element.textContent = message;
+    element.textContent = String(message || "");
 
-    element.classList.toggle("error", isError);
+    element.classList.toggle("error", Boolean(isError));
     element.classList.add("show");
 
     clearTimeout(toastTimer);
@@ -118,33 +137,43 @@
      ========================================================== */
 
   function bumpTicket() {
-  state.sessionCount++;
+    state.sessionCount++;
 
-  const element = $("#ticketCount");
+    const element = $("#ticketCount");
 
-  if (!element) return;
+    if (!element) return;
 
-  element.textContent =
-    `Created ${state.sessionCount} PDF${state.sessionCount === 1 ? "" : "s"}`;
+    element.textContent =
+      `Created ${state.sessionCount} PDF${
+        state.sessionCount === 1 ? "" : "s"
+      }`;
 
-  element.classList.remove("bump");
+    element.classList.remove("bump");
 
-  void element.offsetWidth;
+    void element.offsetWidth;
 
-  element.classList.add("bump");
-}
+    element.classList.add("bump");
+  }
 
 
   /* ==========================================================
      PROGRESS
      ========================================================== */
 
-  function showProgress(label = "Preparing…", percent = 0) {
+  function showProgress(
+    label = "Preparing…",
+    percent = 0
+  ) {
     const box = $("#conversionStatus");
 
     if (!box) return;
 
     box.hidden = false;
+
+    const safePercent = Math.max(
+      0,
+      Math.min(100, Number(percent) || 0)
+    );
 
     const labelElement = $("#statusLabel");
     const percentElement = $("#statusPercent");
@@ -156,12 +185,12 @@
 
     if (percentElement) {
       percentElement.textContent =
-        `${Math.round(percent)}%`;
+        `${Math.round(safePercent)}%`;
     }
 
     if (bar) {
       bar.style.width =
-        `${Math.max(0, Math.min(100, percent))}%`;
+        `${safePercent}%`;
     }
   }
 
@@ -181,30 +210,51 @@
   /* ==========================================================
      TABS
      ========================================================== */
+function initTabs() {
+  const tabs = $$(".tab");
+  const panels = $$(".panel");
 
-  function initTabs() {
-    const tabs = $$(".tab");
-    const panels = $$(".panel");
+  if (!tabs.length) return;
 
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => {
-        const target = tab.dataset.tab;
+  tabs.forEach(tab => {
+    if (tab.dataset.pbBound === "true") return;
 
-        tabs.forEach((item) => {
-          item.setAttribute(
-            "aria-selected",
-            item === tab ? "true" : "false"
-          );
-        });
+    tab.dataset.pbBound = "true";
 
-        panels.forEach((panel) => {
-          panel.hidden =
-            panel.dataset.panel !== target;
-        });
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.tab;
+
+      tabs.forEach(item => {
+        const isActive = item === tab;
+
+        item.setAttribute(
+          "aria-selected",
+          isActive ? "true" : "false"
+        );
+
+        item.classList.toggle(
+          "active",
+          isActive
+        );
+      });
+
+      panels.forEach(panel => {
+        panel.hidden =
+          panel.dataset.panel !== target;
       });
     });
-  }
+  });
 
+  const selected =
+    tabs.find(
+      tab =>
+        tab.getAttribute("aria-selected") === "true"
+    ) || tabs[0];
+
+  if (selected) {
+    selected.click();
+  }
+}
 
   /* ==========================================================
      THEME
@@ -215,11 +265,17 @@
 
     if (!button) return;
 
+    if (button.dataset.pbBound === "true") return;
+
+    button.dataset.pbBound = "true";
+
     const saved =
       localStorage.getItem("pressBindTheme");
 
     if (saved === "dark") {
       document.body.classList.add("dark");
+    } else {
+      document.body.classList.remove("dark");
     }
 
     button.addEventListener("click", () => {
@@ -241,11 +297,9 @@
      ========================================================== */
 
   class FileQueue {
-
     constructor(options) {
       this.name = options.name;
-      this.accept = options.accept;
-
+      this.accept = options.accept || [];
       this.items = [];
 
       this.dropzone =
@@ -270,13 +324,18 @@
       this.render();
     }
 
-
     bind() {
-
       if (!this.dropzone || !this.input) {
         return;
       }
 
+      if (
+        this.dropzone.dataset.pbBound === "true"
+      ) {
+        return;
+      }
+
+      this.dropzone.dataset.pbBound = "true";
 
       const openFilePicker = () => {
         if (!state.cancelling) {
@@ -284,34 +343,37 @@
         }
       };
 
-
       this.dropzone.addEventListener(
         "click",
-        openFilePicker
-      );
+        event => {
+          if (
+            event.target.closest(
+              "button, a, input"
+            )
+          ) {
+            return;
+          }
 
+          openFilePicker();
+        }
+      );
 
       this.dropzone.addEventListener(
         "keydown",
-        (event) => {
-
+        event => {
           if (
             event.key === "Enter" ||
             event.key === " "
           ) {
-
             event.preventDefault();
-
             openFilePicker();
           }
         }
       );
 
-
       this.input.addEventListener(
         "change",
         () => {
-
           this.addFiles(
             Array.from(this.input.files || [])
           );
@@ -320,14 +382,11 @@
         }
       );
 
-
       ["dragenter", "dragover"].forEach(
-        (eventName) => {
-
+        eventName => {
           this.dropzone.addEventListener(
             eventName,
-            (event) => {
-
+            event => {
               event.preventDefault();
               event.stopPropagation();
 
@@ -339,14 +398,11 @@
         }
       );
 
-
       ["dragleave", "drop"].forEach(
-        (eventName) => {
-
+        eventName => {
           this.dropzone.addEventListener(
             eventName,
-            (event) => {
-
+            event => {
               event.preventDefault();
               event.stopPropagation();
 
@@ -358,61 +414,76 @@
         }
       );
 
-
       this.dropzone.addEventListener(
         "drop",
-        (event) => {
-
-          this.addFiles(
+        event => {
+          const files =
             Array.from(
-              event.dataTransfer.files || []
-            )
-          );
+              event.dataTransfer?.files || []
+            );
+
+          this.addFiles(files);
         }
       );
 
-
       if (this.clearButton) {
-
         this.clearButton.addEventListener(
           "click",
-          () => this.clear()
+          event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            this.clear();
+          }
         );
       }
 
-
       if (this.convertButton) {
-
         this.convertButton.addEventListener(
           "click",
-          () => this.convert()
+          event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            this.convert();
+          }
         );
       }
     }
 
-
     addFiles(files) {
-
       if (!files.length) return;
 
       let added = 0;
       let rejected = 0;
+      let duplicates = 0;
 
-      files.forEach((file) => {
+      files.forEach(file => {
+        if (!file || !file.name) return;
 
         const extension =
           extOf(file.name);
 
         if (
-          !this.accept.includes(
-            extension
-          )
+          !this.accept.includes(extension)
         ) {
-
           rejected++;
           return;
         }
 
+        const duplicate =
+          this.items.some(
+            item =>
+              item.file.name === file.name &&
+              item.file.size === file.size &&
+              item.file.lastModified ===
+                file.lastModified
+          );
+
+        if (duplicate) {
+          duplicates++;
+          return;
+        }
 
         this.items.push({
           id: uid(),
@@ -420,15 +491,14 @@
           status: "queued",
           blob: null,
           outName: "",
-          message: ""
+          message: "",
+          justFinished: false
         });
 
         added++;
       });
 
-
       if (rejected) {
-
         toast(
           `${rejected} unsupported file${
             rejected > 1 ? "s" : ""
@@ -437,9 +507,16 @@
         );
       }
 
+      if (duplicates) {
+        toast(
+          `${duplicates} duplicate file${
+            duplicates > 1 ? "s" : ""
+          } skipped.`,
+          true
+        );
+      }
 
       if (added) {
-
         this.render();
 
         toast(
@@ -450,9 +527,7 @@
       }
     }
 
-
     remove(id) {
-
       this.items =
         this.items.filter(
           item => item.id !== id
@@ -461,9 +536,7 @@
       this.render();
     }
 
-
     clear() {
-
       this.items = [];
 
       this.render();
@@ -473,9 +546,7 @@
       );
     }
 
-
     sortByName() {
-
       this.items.sort(
         (a, b) =>
           a.file.name.localeCompare(
@@ -491,9 +562,7 @@
       this.render();
     }
 
-
     setStatus(id, status, extra = {}) {
-
       const item =
         this.items.find(
           item => item.id === id
@@ -501,21 +570,22 @@
 
       if (!item) return;
 
-      Object.assign(
-        item,
-        {
-          status,
-          ...extra
-        }
-      );
+      Object.assign(item, {
+        status,
+        ...extra
+      });
 
       this.render();
     }
 
-
     async convert() {
-
-      if (!this.items.length) return;
+      if (!this.items.length) {
+        toast(
+          "Please add files first.",
+          true
+        );
+        return;
+      }
 
       if (this.name === "images") {
         await convertImages(this);
@@ -532,24 +602,23 @@
       }
     }
 
-
     render() {
-
       const hasItems =
         this.items.length > 0;
 
-
       if (this.convertButton) {
         this.convertButton.disabled =
-          !hasItems;
+          !hasItems ||
+          this.items.every(
+            item =>
+              item.status === "converting"
+          );
       }
-
 
       if (this.clearButton) {
         this.clearButton.disabled =
           !hasItems;
       }
-
 
       if (this.countElement) {
         this.countElement.textContent =
@@ -560,209 +629,181 @@
           }`;
       }
 
-
       if (!this.list) return;
-
 
       this.list.innerHTML = "";
 
+      this.items.forEach(item => {
+        const row =
+          document.createElement("li");
 
-      this.items.forEach(
-        (item, index) => {
+        row.className =
+          "file-row";
 
-          const row =
-            document.createElement("li");
+        const icon =
+          document.createElement("div");
 
-          row.className =
-            "file-row";
+        icon.className =
+          "file-icon";
 
+        icon.textContent =
+          extOf(item.file.name)
+            .toUpperCase() || "FILE";
 
-          const icon =
-            document.createElement("div");
+        const meta =
+          document.createElement("div");
 
-          icon.className =
-            "file-icon";
+        meta.className =
+          "file-meta";
 
-          icon.textContent =
-            extOf(item.file.name)
-              .toUpperCase();
+        const name =
+          document.createElement("div");
 
+        name.className =
+          "file-name";
 
-          const meta =
-            document.createElement("div");
+        name.textContent =
+          item.file.name;
 
-          meta.className =
-            "file-meta";
+        name.title =
+          item.file.name;
 
+        const sub =
+          document.createElement("div");
 
-          const name =
-            document.createElement("div");
+        sub.className =
+          "file-sub";
 
-          name.className =
-            "file-name";
+        if (item.status === "error") {
+          sub.textContent =
+            item.message ||
+            "Conversion failed.";
+        } else {
+          sub.textContent =
+            formatBytes(
+              item.file.size
+            );
+        }
 
-          name.textContent =
-            item.file.name;
+        meta.append(
+          name,
+          sub
+        );
 
-          name.title =
-            item.file.name;
+        const status =
+          document.createElement("div");
 
+        status.className =
+          "file-status";
 
-          const sub =
-            document.createElement("div");
+        const badge =
+          document.createElement("span");
 
-          sub.className =
-            "file-sub";
+        badge.className =
+          `status-badge ${item.status}`;
 
+        const statusText = {
+          queued: "Queued",
+          converting: "Converting…",
+          done: "PDF ready",
+          error: "Error"
+        };
 
-          if (item.status === "error") {
+        badge.textContent =
+          statusText[item.status] ||
+          "Queued";
 
-            sub.textContent =
-              item.message ||
-              "Conversion failed.";
-
-          } else {
-
-            sub.textContent =
-              formatBytes(
-                item.file.size
-              );
-          }
-
-
-          meta.append(
-            name,
-            sub
+        if (
+          item.status === "done" &&
+          item.justFinished
+        ) {
+          badge.classList.add(
+            "stamp-animate"
           );
 
+          item.justFinished = false;
+        }
 
-          const status =
-            document.createElement("div");
+        status.appendChild(
+          badge
+        );
 
-          status.className =
-            "file-status";
-
-
-          const badge =
-            document.createElement("span");
-
-          badge.className =
-            `status-badge ${item.status}`;
-
-
-          const statusText = {
-            queued: "Queued",
-            converting: "Converting…",
-            done: "PDF ready",
-            error: "Error"
-          };
-
-
-          badge.textContent =
-            statusText[
-              item.status
-            ] || "Queued";
-
-
-          if (
-            item.status === "done" &&
-            item.justFinished
-          ) {
-
-            badge.classList.add(
-              "stamp-animate"
-            );
-
-            item.justFinished = false;
-          }
-
-
-          status.appendChild(
-            badge
-          );
-
-
-          if (
-            item.status === "done" &&
-            item.blob
-          ) {
-
-            const download =
-              document.createElement(
-                "button"
-              );
-
-            download.type = "button";
-
-            download.className =
-              "file-download";
-
-            download.textContent =
-              "Download";
-
-            download.addEventListener(
-              "click",
-              () =>
-                downloadBlob(
-                  item.blob,
-                  item.outName
-                )
-            );
-
-            status.appendChild(
-              download
-            );
-          }
-
-
-          const remove =
+        if (
+          item.status === "done" &&
+          item.blob
+        ) {
+          const download =
             document.createElement(
               "button"
             );
 
-          remove.type = "button";
+          download.type = "button";
+          download.className =
+            "file-download";
+          download.textContent =
+            "Download";
 
-          remove.className =
-            "file-remove";
-
-          remove.title =
-            "Remove file";
-
-          remove.setAttribute(
-            "aria-label",
-            "Remove file"
-          );
-
-          remove.textContent =
-            "✕";
-
-
-          remove.addEventListener(
+          download.addEventListener(
             "click",
-            () =>
-              this.remove(
-                item.id
-              )
-          );
+            event => {
+              event.preventDefault();
 
+              downloadBlob(
+                item.blob,
+                item.outName
+              );
+            }
+          );
 
           status.appendChild(
-            remove
-          );
-
-
-          row.append(
-            icon,
-            meta,
-            status
-          );
-
-
-          this.list.appendChild(
-            row
+            download
           );
         }
-      );
+
+        const remove =
+          document.createElement(
+            "button"
+          );
+
+        remove.type = "button";
+        remove.className =
+          "file-remove";
+
+        remove.title =
+          "Remove file";
+
+        remove.setAttribute(
+          "aria-label",
+          "Remove file"
+        );
+
+        remove.textContent =
+          "✕";
+
+        remove.addEventListener(
+          "click",
+          event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            this.remove(item.id);
+          }
+        );
+
+        status.appendChild(
+          remove
+        );
+
+        row.append(
+          icon,
+          meta,
+          status
+        );
+
+        this.list.appendChild(
+          row
+        );
+      });
     }
   }
 
@@ -772,10 +813,8 @@
      ========================================================== */
 
   function loadImage(file) {
-
     return new Promise(
       (resolve, reject) => {
-
         const url =
           URL.createObjectURL(file);
 
@@ -783,20 +822,12 @@
           new Image();
 
         image.onload = () => {
-
-          URL.revokeObjectURL(
-            url
-          );
-
+          URL.revokeObjectURL(url);
           resolve(image);
         };
 
-
         image.onerror = () => {
-
-          URL.revokeObjectURL(
-            url
-          );
+          URL.revokeObjectURL(url);
 
           reject(
             new Error(
@@ -805,23 +836,19 @@
           );
         };
 
-
         image.src = url;
       }
     );
   }
 
-
   function imageToDataURL(
     image,
     quality
   ) {
-
     const canvas =
       document.createElement(
         "canvas"
       );
-
 
     canvas.width =
       image.naturalWidth;
@@ -829,10 +856,14 @@
     canvas.height =
       image.naturalHeight;
 
-
     const context =
       canvas.getContext("2d");
 
+    if (!context) {
+      throw new Error(
+        "Canvas is not supported."
+      );
+    }
 
     context.fillStyle =
       "#ffffff";
@@ -844,19 +875,23 @@
       canvas.height
     );
 
-
     context.drawImage(
       image,
       0,
       0
     );
 
-
     return {
       dataUrl:
         canvas.toDataURL(
           "image/jpeg",
-          quality
+          Math.max(
+            0.1,
+            Math.min(
+              1,
+              Number(quality) || 0.8
+            )
+          )
         ),
 
       width:
@@ -873,30 +908,24 @@
      ========================================================== */
 
   async function convertImages(queue) {
-
     if (
       !window.jspdf ||
       !window.jspdf.jsPDF
     ) {
-
       toast(
         "jsPDF library could not load.",
         true
       );
-
       return;
     }
-
 
     const pageSize =
       $("#opt-images-pagesize")?.value ||
       "a4";
 
-
     const orientationOption =
       $("#opt-images-orientation")?.value ||
       "auto";
-
 
     const margin =
       Number(
@@ -904,18 +933,15 @@
         10
       );
 
-
     const quality =
       Number(
         $("#opt-images-quality")?.value ||
         0.8
       );
 
-
     const combine =
       $("#opt-images-combine")?.checked ??
       true;
-
 
     const pending =
       queue.items.filter(
@@ -923,9 +949,12 @@
           item.status !== "done"
       );
 
-
-    if (!pending.length) return;
-
+    if (!pending.length) {
+      toast(
+        "All images are already converted."
+      );
+      return;
+    }
 
     state.cancelling = false;
 
@@ -934,11 +963,8 @@
       0
     );
 
-
     try {
-
       if (combine) {
-
         await convertImagesCombined(
           queue,
           pending,
@@ -947,9 +973,7 @@
           margin,
           quality
         );
-
       } else {
-
         await convertImagesSeparate(
           queue,
           pending,
@@ -959,23 +983,19 @@
           quality
         );
       }
-
     } catch (error) {
-
       console.error(error);
 
       toast(
         "Image conversion failed.",
         true
       );
-
     } finally {
-
       state.cancelling = false;
 
       setTimeout(
         hideProgress,
-        700
+        900
       );
     }
   }
@@ -989,31 +1009,24 @@
     margin,
     quality
   ) {
-
-    const {
-      jsPDF
-    } = window.jspdf;
-
+    const { jsPDF } =
+      window.jspdf;
 
     let pdf = null;
-
     let successCount = 0;
-
+    const successfulItems = [];
 
     for (
       let index = 0;
       index < items.length;
       index++
     ) {
-
       if (state.cancelling) {
         break;
       }
 
-
       const item =
         items[index];
-
 
       updateProgress(
         `Processing image ${
@@ -1022,20 +1035,16 @@
         (index / items.length) * 90
       );
 
-
       queue.setStatus(
         item.id,
         "converting"
       );
 
-
       try {
-
         const image =
           await loadImage(
             item.file
           );
-
 
         const imageData =
           imageToDataURL(
@@ -1043,14 +1052,12 @@
             quality
           );
 
-
         const orientation =
           getImageOrientation(
             imageData.width,
             imageData.height,
             orientationOption
           );
-
 
         const format =
           pageSize === "fit"
@@ -1062,9 +1069,7 @@
               ]
             : pageSize;
 
-
         if (!pdf) {
-
           pdf =
             new jsPDF({
               orientation,
@@ -1072,15 +1077,12 @@
               format,
               compress: true
             });
-
         } else {
-
           pdf.addPage(
             format,
             orientation
           );
         }
-
 
         placeImage(
           pdf,
@@ -1091,70 +1093,71 @@
           margin
         );
 
-
         successCount++;
-
+        successfulItems.push(item);
       } catch (error) {
-
         queue.setStatus(
           item.id,
           "error",
           {
             message:
-              error.message
+              error?.message ||
+              "Image could not be converted."
           }
         );
       }
     }
 
+    if (state.cancelling) {
+      successfulItems.forEach(item => {
+        if (item.status === "converting") {
+          item.status = "queued";
+        }
+      });
+
+      queue.render();
+
+      toast(
+        "Image conversion cancelled."
+      );
+
+      return;
+    }
 
     if (
       pdf &&
       successCount > 0
     ) {
-
       const blob =
         pdf.output("blob");
-
 
       const outputName =
         `press-and-bind-images-${dateStamp()}.pdf`;
 
-
-      items.forEach(
+      successfulItems.forEach(
         item => {
+          item.blob =
+            blob;
 
-          if (
-            item.status !==
-            "error"
-          ) {
+          item.outName =
+            outputName;
 
-            item.blob =
-              blob;
+          item.justFinished =
+            true;
 
-            item.outName =
-              outputName;
-
-            item.justFinished =
-              true;
-
-            item.status =
-              "done";
-          }
+          item.status =
+            "done";
         }
       );
-
 
       queue.render();
 
       bumpTicket();
 
-
       updateProgress(
         "PDF created successfully.",
         100
       );
-
 
       toast(
         `Combined ${successCount} image${
@@ -1162,6 +1165,11 @@
             ? ""
             : "s"
         } into one PDF.`
+      );
+    } else {
+      toast(
+        "No images could be converted.",
+        true
       );
     }
   }
@@ -1175,26 +1183,22 @@
     margin,
     quality
   ) {
+    const { jsPDF } =
+      window.jspdf;
 
-    const {
-      jsPDF
-    } = window.jspdf;
-
+    let completed = 0;
 
     for (
       let index = 0;
       index < items.length;
       index++
     ) {
-
       if (state.cancelling) {
         break;
       }
 
-
       const item =
         items[index];
-
 
       updateProgress(
         `Converting image ${
@@ -1203,20 +1207,16 @@
         (index / items.length) * 90
       );
 
-
       queue.setStatus(
         item.id,
         "converting"
       );
 
-
       try {
-
         const image =
           await loadImage(
             item.file
           );
-
 
         const data =
           imageToDataURL(
@@ -1224,14 +1224,12 @@
             quality
           );
 
-
         const orientation =
           getImageOrientation(
             data.width,
             data.height,
             orientationOption
           );
-
 
         const format =
           pageSize === "fit"
@@ -1243,7 +1241,6 @@
               ]
             : pageSize;
 
-
         const pdf =
           new jsPDF({
             orientation,
@@ -1251,7 +1248,6 @@
             format,
             compress: true
           });
-
 
         placeImage(
           pdf,
@@ -1262,10 +1258,8 @@
           margin
         );
 
-
         item.blob =
           pdf.output("blob");
-
 
         item.outName =
           safeFilename(
@@ -1275,42 +1269,64 @@
             ) + ".pdf"
           );
 
-
         item.status =
           "done";
 
         item.justFinished =
           true;
 
+        completed++;
 
         queue.render();
 
-
         bumpTicket();
 
+        updateProgress(
+          `Converted ${
+            index + 1
+          } of ${items.length}…`,
+          ((index + 1) /
+            items.length) *
+            90
+        );
       } catch (error) {
-
         queue.setStatus(
           item.id,
           "error",
           {
             message:
-              error.message
+              error?.message ||
+              "Image could not be converted."
           }
         );
       }
     }
 
+    if (state.cancelling) {
+      queue.items.forEach(item => {
+        if (item.status === "converting") {
+          item.status = "queued";
+        }
+      });
 
-    toast(
-      "Image conversion completed."
-    );
+      queue.render();
 
+      toast(
+        "Image conversion cancelled."
+      );
+    } else {
+      toast(
+        completed
+          ? "Image conversion completed."
+          : "No images could be converted.",
+        !completed
+      );
 
-    updateProgress(
-      "Finished.",
-      100
-    );
+      updateProgress(
+        "Finished.",
+        100
+      );
+    }
   }
 
 
@@ -1319,7 +1335,6 @@
     height,
     option
   ) {
-
     if (option === "portrait") {
       return "portrait";
     }
@@ -1342,16 +1357,13 @@
     pageSize,
     margin
   ) {
-
     const pageWidth =
       pdf.internal.pageSize.getWidth();
 
     const pageHeight =
       pdf.internal.pageSize.getHeight();
 
-
     if (pageSize === "fit") {
-
       pdf.addImage(
         dataUrl,
         "JPEG",
@@ -1366,15 +1378,17 @@
       return;
     }
 
-
     const usableWidth =
-      pageWidth -
-      margin * 2;
+      Math.max(
+        1,
+        pageWidth - margin * 2
+      );
 
     const usableHeight =
-      pageHeight -
-      margin * 2;
-
+      Math.max(
+        1,
+        pageHeight - margin * 2
+      );
 
     const ratio =
       Math.min(
@@ -1382,20 +1396,17 @@
         usableHeight / imageHeight
       );
 
-
     const width =
       imageWidth * ratio;
 
     const height =
       imageHeight * ratio;
 
-
     const x =
       (pageWidth - width) / 2;
 
     const y =
       (pageHeight - height) / 2;
-
 
     pdf.addImage(
       dataUrl,
@@ -1415,22 +1426,28 @@
      ========================================================== */
 
   async function convertWord(queue) {
-
     if (!window.mammoth) {
-
       toast(
         "Mammoth library could not load.",
         true
       );
-
       return;
     }
 
+    if (
+      !window.jspdf ||
+      !window.jspdf.jsPDF
+    ) {
+      toast(
+        "jsPDF library could not load.",
+        true
+      );
+      return;
+    }
 
     const pageSize =
       $("#opt-word-pagesize")?.value ||
       "a4";
-
 
     const margin =
       Number(
@@ -1438,13 +1455,11 @@
         20
       );
 
-
     const quality =
       Number(
         $("#opt-word-quality")?.value ||
         1.5
       );
-
 
     const pending =
       queue.items.filter(
@@ -1452,29 +1467,29 @@
           item.status !== "done"
       );
 
-
-    if (!pending.length) return;
-
+    if (!pending.length) {
+      toast(
+        "All Word files are already converted."
+      );
+      return;
+    }
 
     state.cancelling = false;
 
-
     try {
+      let completed = 0;
 
       for (
         let index = 0;
         index < pending.length;
         index++
       ) {
-
         if (state.cancelling) {
           break;
         }
 
-
         const item =
           pending[index];
-
 
         updateProgress(
           `Reading Word document ${
@@ -1483,18 +1498,14 @@
           (index / pending.length) * 90
         );
 
-
         queue.setStatus(
           item.id,
           "converting"
         );
 
-
         try {
-
           const buffer =
             await item.file.arrayBuffer();
-
 
           const result =
             await window.mammoth.convertToHtml(
@@ -1504,6 +1515,14 @@
               }
             );
 
+          if (
+            !result ||
+            typeof result.value !== "string"
+          ) {
+            throw new Error(
+              "Word document did not contain readable content."
+            );
+          }
 
           const blob =
             await htmlToPdfBlob(
@@ -1515,10 +1534,8 @@
               }
             );
 
-
           item.blob =
             blob;
-
 
           item.outName =
             safeFilename(
@@ -1528,20 +1545,18 @@
               ) + ".pdf"
             );
 
-
           item.status =
             "done";
 
           item.justFinished =
             true;
 
+          completed++;
 
           queue.render();
 
           bumpTicket();
-
         } catch (error) {
-
           console.error(error);
 
           queue.setStatus(
@@ -1549,28 +1564,51 @@
             "error",
             {
               message:
+                error?.message ||
                 "Could not convert this Word file."
             }
           );
         }
+
+        updateProgress(
+          `Processed ${
+            index + 1
+          } of ${pending.length}…`,
+          ((index + 1) /
+            pending.length) *
+            90
+        );
       }
 
+      if (state.cancelling) {
+        queue.items.forEach(item => {
+          if (item.status === "converting") {
+            item.status = "queued";
+          }
+        });
 
-      updateProgress(
-        "Word conversion complete.",
-        100
-      );
+        queue.render();
 
+        toast(
+          "Word conversion cancelled."
+        );
+      } else {
+        updateProgress(
+          "Word conversion complete.",
+          100
+        );
 
-      toast(
-        "Word conversion completed."
-      );
-
+        toast(
+          completed
+            ? "Word conversion completed."
+            : "No Word files could be converted.",
+          !completed
+        );
+      }
     } finally {
-
       setTimeout(
         hideProgress,
-        800
+        900
       );
     }
   }
@@ -1581,11 +1619,20 @@
      ========================================================== */
 
   async function convertDocuments(queue) {
+    if (
+      !window.jspdf ||
+      !window.jspdf.jsPDF
+    ) {
+      toast(
+        "jsPDF library could not load.",
+        true
+      );
+      return;
+    }
 
     const pageSize =
       $("#opt-docs-pagesize")?.value ||
       "a4";
-
 
     const margin =
       Number(
@@ -1593,18 +1640,15 @@
         20
       );
 
-
     const fontSize =
       Number(
         $("#opt-docs-fontsize")?.value ||
         14
       );
 
-
     const pageNumbers =
       $("#opt-docs-page-numbers")?.checked ??
       true;
-
 
     const pending =
       queue.items.filter(
@@ -1612,29 +1656,29 @@
           item.status !== "done"
       );
 
-
-    if (!pending.length) return;
-
+    if (!pending.length) {
+      toast(
+        "All documents are already converted."
+      );
+      return;
+    }
 
     state.cancelling = false;
 
-
     try {
+      let completed = 0;
 
       for (
         let index = 0;
         index < pending.length;
         index++
       ) {
-
         if (state.cancelling) {
           break;
         }
 
-
         const item =
           pending[index];
-
 
         updateProgress(
           `Converting document ${
@@ -1643,21 +1687,17 @@
           (index / pending.length) * 90
         );
 
-
         queue.setStatus(
           item.id,
           "converting"
         );
 
-
         try {
-
           const html =
             await documentFileToHTML(
               item.file,
               fontSize
             );
-
 
           const blob =
             await htmlToPdfBlob(
@@ -1670,10 +1710,8 @@
               }
             );
 
-
           item.blob =
             blob;
-
 
           item.outName =
             safeFilename(
@@ -1683,20 +1721,18 @@
               ) + ".pdf"
             );
 
-
           item.status =
             "done";
 
           item.justFinished =
             true;
 
+          completed++;
 
           queue.render();
 
           bumpTicket();
-
         } catch (error) {
-
           console.error(error);
 
           queue.setStatus(
@@ -1704,28 +1740,51 @@
             "error",
             {
               message:
+                error?.message ||
                 "Could not convert this document."
             }
           );
         }
+
+        updateProgress(
+          `Processed ${
+            index + 1
+          } of ${pending.length}…`,
+          ((index + 1) /
+            pending.length) *
+            90
+        );
       }
 
+      if (state.cancelling) {
+        queue.items.forEach(item => {
+          if (item.status === "converting") {
+            item.status = "queued";
+          }
+        });
 
-      updateProgress(
-        "Document conversion complete.",
-        100
-      );
+        queue.render();
 
+        toast(
+          "Document conversion cancelled."
+        );
+      } else {
+        updateProgress(
+          "Document conversion complete.",
+          100
+        );
 
-      toast(
-        "Document conversion completed."
-      );
-
+        toast(
+          completed
+            ? "Document conversion completed."
+            : "No documents could be converted.",
+          !completed
+        );
+      }
     } finally {
-
       setTimeout(
         hideProgress,
-        800
+        900
       );
     }
   }
@@ -1735,41 +1794,30 @@
     file,
     fontSize
   ) {
-
     const extension =
       extOf(file.name);
 
-
     const text =
       await file.text();
-
 
     if (
       extension === "html" ||
       extension === "htm"
     ) {
-
-      return sanitizeHTML(
-        text
-      );
+      return sanitizeHTML(text);
     }
-
 
     if (
       extension === "md" ||
       extension === "markdown"
     ) {
-
-      return markdownToHTML(
-        text
-      );
+      return markdownToHTML(text);
     }
-
 
     return `
       <div style="
         font-family: Arial, sans-serif;
-        font-size: ${fontSize}px;
+        font-size: ${Number(fontSize) || 14}px;
         line-height: 1.65;
         white-space: pre-wrap;
         word-break: break-word;
@@ -1786,7 +1834,6 @@
     html,
     options = {}
   ) {
-
     const {
       pageSize = "a4",
       margin = 20,
@@ -1795,253 +1842,236 @@
       fontSize = 14
     } = options;
 
-
     if (!window.html2canvas) {
-
       throw new Error(
         "html2canvas library not available."
       );
     }
 
+    if (
+      !window.jspdf ||
+      !window.jspdf.jsPDF
+    ) {
+      throw new Error(
+        "jsPDF library not available."
+      );
+    }
 
     const surface =
       $("#renderSurface");
 
-
     if (!surface) {
-
       throw new Error(
         "Render surface not found."
       );
     }
 
-
     surface.innerHTML = `
       <div
         class="doc-content"
         style="
-          font-size:${fontSize}px;
+          font-size:${Number(fontSize) || 14}px;
           padding:0;
           background:#ffffff;
           color:#111111;
+          box-sizing:border-box;
+          width:100%;
         "
       >
         ${html}
       </div>
     `;
 
+    try {
+      await waitForImages(surface);
 
-    await waitForImages(
-      surface
-    );
-
-
-    await new Promise(
-      resolve =>
-        requestAnimationFrame(
-          () =>
-            requestAnimationFrame(
-              resolve
-            )
-        )
-    );
-
-
-    const canvas =
-      await window.html2canvas(
-        surface,
-        {
-          scale:
-            Math.min(
-              2,
-              Number(scale) || 1.5
-            ),
-
-          backgroundColor:
-            "#ffffff",
-
-          useCORS: true,
-
-          logging: false
-        }
-      );
-
-
-    surface.innerHTML = "";
-
-
-    const {
-      jsPDF
-    } = window.jspdf;
-
-
-    const pdf =
-      new jsPDF({
-        unit: "mm",
-        format: pageSize,
-        orientation: "portrait",
-        compress: true
+      await new Promise(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
       });
 
-
-    const pageWidth =
-      pdf.internal.pageSize.getWidth();
-
-    const pageHeight =
-      pdf.internal.pageSize.getHeight();
-
-
-    const contentWidth =
-      pageWidth -
-      margin * 2;
-
-    const contentHeight =
-      pageHeight -
-      margin * 2;
-
-
-    const pixelsPerMM =
-      canvas.width /
-      contentWidth;
-
-
-    const pageHeightPixels =
-      Math.floor(
-        contentHeight *
-        pixelsPerMM
-      );
-
-
-    let offset =
-      0;
-
-    let pageIndex =
-      0;
-
-
-    while (
-      offset <
-      canvas.height
-    ) {
-
-      const sliceHeight =
-        Math.min(
-          pageHeightPixels,
-          canvas.height -
-            offset
-        );
-
-
-      const pageCanvas =
-        document.createElement(
-          "canvas"
-        );
-
-
-      pageCanvas.width =
-        canvas.width;
-
-      pageCanvas.height =
-        sliceHeight;
-
-
-      const context =
-        pageCanvas.getContext(
-          "2d"
-        );
-
-
-      context.fillStyle =
-        "#ffffff";
-
-      context.fillRect(
-        0,
-        0,
-        pageCanvas.width,
-        pageCanvas.height
-      );
-
-
-      context.drawImage(
-        canvas,
-
-        0,
-        offset,
-
-        canvas.width,
-        sliceHeight,
-
-        0,
-        0,
-
-        canvas.width,
-        sliceHeight
-      );
-
-
-      const image =
-        pageCanvas.toDataURL(
-          "image/jpeg",
-          0.94
-        );
-
-
-      if (pageIndex > 0) {
-        pdf.addPage();
-      }
-
-
-      const renderedHeight =
-        sliceHeight /
-        pixelsPerMM;
-
-
-      pdf.addImage(
-        image,
-        "JPEG",
-        margin,
-        margin,
-        contentWidth,
-        renderedHeight,
-        undefined,
-        "FAST"
-      );
-
-
-      if (
-        pageNumbers
-      ) {
-
-        pdf.setFontSize(8);
-
-        pdf.setTextColor(
-          100
-        );
-
-
-        pdf.text(
-          `Page ${
-            pageIndex + 1
-          }`,
-          pageWidth / 2,
-          pageHeight - 7,
+      const canvas =
+        await window.html2canvas(
+          surface,
           {
-            align: "center"
+            scale: Math.min(
+              2,
+              Math.max(
+                1,
+                Number(scale) || 1.5
+              )
+            ),
+            backgroundColor: "#ffffff",
+            useCORS: true,
+            logging: false
           }
         );
+
+      if (
+        !canvas ||
+        !canvas.width ||
+        !canvas.height
+      ) {
+        throw new Error(
+          "Document could not be rendered."
+        );
       }
 
+      const { jsPDF } =
+        window.jspdf;
 
-      offset +=
-        sliceHeight;
+      const pdf =
+        new jsPDF({
+          unit: "mm",
+          format: pageSize,
+          orientation: "portrait",
+          compress: true
+        });
 
-      pageIndex++;
+      const pageWidth =
+        pdf.internal.pageSize.getWidth();
+
+      const pageHeight =
+        pdf.internal.pageSize.getHeight();
+
+      const safeMargin =
+        Math.max(
+          0,
+          Math.min(
+            Number(margin) || 20,
+            Math.min(
+              pageWidth,
+              pageHeight
+            ) / 2 - 1
+          )
+        );
+
+      const contentWidth =
+        pageWidth -
+        safeMargin * 2;
+
+      const contentHeight =
+        pageHeight -
+        safeMargin * 2;
+
+      const pixelsPerMM =
+        canvas.width /
+        contentWidth;
+
+      const pageHeightPixels =
+        Math.max(
+          1,
+          Math.floor(
+            contentHeight *
+              pixelsPerMM
+          )
+        );
+
+      let offset = 0;
+      let pageIndex = 0;
+
+      while (
+        offset < canvas.height
+      ) {
+        const sliceHeight =
+          Math.min(
+            pageHeightPixels,
+            canvas.height -
+              offset
+          );
+
+        const pageCanvas =
+          document.createElement(
+            "canvas"
+          );
+
+        pageCanvas.width =
+          canvas.width;
+
+        pageCanvas.height =
+          sliceHeight;
+
+        const context =
+          pageCanvas.getContext("2d");
+
+        if (!context) {
+          throw new Error(
+            "Could not create PDF page canvas."
+          );
+        }
+
+        context.fillStyle =
+          "#ffffff";
+
+        context.fillRect(
+          0,
+          0,
+          pageCanvas.width,
+          pageCanvas.height
+        );
+
+        context.drawImage(
+          canvas,
+          0,
+          offset,
+          canvas.width,
+          sliceHeight,
+          0,
+          0,
+          canvas.width,
+          sliceHeight
+        );
+
+        const image =
+          pageCanvas.toDataURL(
+            "image/jpeg",
+            0.94
+          );
+
+        if (pageIndex > 0) {
+          pdf.addPage();
+        }
+
+        const renderedHeight =
+          sliceHeight /
+          pixelsPerMM;
+
+        pdf.addImage(
+          image,
+          "JPEG",
+          safeMargin,
+          safeMargin,
+          contentWidth,
+          renderedHeight,
+          undefined,
+          "FAST"
+        );
+
+        if (pageNumbers) {
+          pdf.setFontSize(8);
+          pdf.setTextColor(100);
+
+          pdf.text(
+            `Page ${
+              pageIndex + 1
+            }`,
+            pageWidth / 2,
+            pageHeight - 7,
+            {
+              align: "center"
+            }
+          );
+        }
+
+        offset += sliceHeight;
+        pageIndex++;
+      }
+
+      return pdf.output("blob");
+    } finally {
+      surface.innerHTML = "";
     }
-
-
-    return pdf.output(
-      "blob"
-    );
   }
 
 
@@ -2049,13 +2079,9 @@
      MARKDOWN
      ========================================================== */
 
-  function markdownToHTML(
-    markdown
-  ) {
-
+  function markdownToHTML(markdown) {
     let text =
       escapeHTML(markdown);
-
 
     text =
       text.replace(
@@ -2093,13 +2119,11 @@
         "<h1>$1</h1>"
       );
 
-
     text =
       text.replace(
         /\*\*(.+?)\*\*/g,
         "<strong>$1</strong>"
       );
-
 
     text =
       text.replace(
@@ -2107,80 +2131,46 @@
         "<em>$1</em>"
       );
 
-
     text =
       text.replace(
         /`(.+?)`/g,
         "<code>$1</code>"
       );
 
-
     const lines =
       text.split("\n");
 
+    let output = "";
+    let inList = false;
 
-    let output =
-      "";
+    lines.forEach(line => {
+      if (/^[-*] /.test(line)) {
+        if (!inList) {
+          output += "<ul>";
+          inList = true;
+        }
 
-    let inList =
-      false;
+        output +=
+          `<li>${line.replace(
+            /^[-*] /,
+            ""
+          )}</li>`;
+      } else {
+        if (inList) {
+          output += "</ul>";
+          inList = false;
+        }
 
-
-    lines.forEach(
-      line => {
-
-        if (
-          /^[-*] /.test(
-            line
-          )
-        ) {
-
-          if (!inList) {
-
-            output +=
-              "<ul>";
-
-            inList =
-              true;
-          }
-
-
+        if (line.trim()) {
           output +=
-            `<li>${
-              line.replace(
-                /^[-*] /,
-                ""
-              )
-            }</li>`;
-
-        } else {
-
-          if (inList) {
-
-            output +=
-              "</ul>";
-
-            inList =
-              false;
-          }
-
-
-          if (
-            line.trim()
-          ) {
-
-            output +=
-              `<p>${line}</p>`;
-          }
+            `<p>${line}</p>`;
         }
       }
-    );
-
+    });
 
     if (inList) {
       output += "</ul>";
     }
-
 
     return output;
   }
@@ -2191,78 +2181,67 @@
      ========================================================== */
 
   function sanitizeHTML(html) {
-
     const parser =
       new DOMParser();
 
-
     const doc =
       parser.parseFromString(
-        html,
+        String(html || ""),
         "text/html"
       );
 
-
     doc
       .querySelectorAll(
-        "script, iframe, object, embed, form, input, button, textarea, select"
+        "script, iframe, object, embed, form, input, button, textarea, select, style"
       )
-      .forEach(
-        element =>
-          element.remove()
-      );
-
+      .forEach(element => {
+        element.remove();
+      });
 
     doc
       .querySelectorAll("*")
-      .forEach(
-        element => {
+      .forEach(element => {
+        Array.from(
+          element.attributes
+        ).forEach(attribute => {
+          const name =
+            attribute.name.toLowerCase();
 
-          Array.from(
-            element.attributes
-          ).forEach(
-            attribute => {
+          const value =
+            attribute.value
+              .trim()
+              .toLowerCase();
 
-              const name =
-                attribute.name
-                  .toLowerCase();
+          if (
+            name.startsWith("on")
+          ) {
+            element.removeAttribute(
+              attribute.name
+            );
 
+            return;
+          }
 
-              const value =
-                attribute.value
-                  .trim()
-                  .toLowerCase();
-
-
-              if (
-                name.startsWith("on")
-              ) {
-
-                element.removeAttribute(
-                  attribute.name
-                );
-              }
-
-
-              if (
-                (
-                  name === "href" ||
-                  name === "src"
-                ) &&
-                value.startsWith(
-                  "javascript:"
-                )
-              ) {
-
-                element.removeAttribute(
-                  attribute.name
-                );
-              }
-            }
-          );
-        }
-      );
-
+          if (
+            (
+              name === "href" ||
+              name === "src"
+            ) &&
+            (
+              value.startsWith(
+                "javascript:"
+              ) ||
+              value.startsWith(
+                "data:text/html"
+              )
+            )
+          ) {
+            element.removeAttribute(
+              attribute.name
+            );
+          }
+        });
+      });
 
     return (
       doc.body?.innerHTML ||
@@ -2271,11 +2250,8 @@
   }
 
 
-  function escapeHTML(
-    value
-  ) {
-
-    return String(value)
+  function escapeHTML(value) {
+    return String(value ?? "")
       .replace(
         /&/g,
         "&amp;"
@@ -2302,36 +2278,45 @@
   async function waitForImages(
     container
   ) {
-
     const images =
       $$(
         "img",
         container
       );
 
-
     await Promise.all(
       images.map(
         image =>
-          new Promise(
-            resolve => {
-
-              if (
-                image.complete
-              ) {
-
-                resolve();
-
-              } else {
-
-                image.onload =
-                  resolve;
-
-                image.onerror =
-                  resolve;
-              }
+          new Promise(resolve => {
+            if (image.complete) {
+              resolve();
+              return;
             }
-          )
+
+            const done = () => {
+              image.removeEventListener(
+                "load",
+                done
+              );
+
+              image.removeEventListener(
+                "error",
+                done
+              );
+
+              resolve();
+            };
+
+            image.addEventListener(
+              "load",
+              done
+            );
+
+            image.addEventListener(
+              "error",
+              done
+            );
+          })
       )
     );
   }
@@ -2341,26 +2326,27 @@
      CLIPBOARD IMAGE
      ========================================================== */
 
-  function initClipboard(
-    imageQueue
-  ) {
-
+  function initClipboard(imageQueue) {
     const button =
       $("#paste-image");
 
-
     if (!button) return;
 
+    if (
+      button.dataset.pbBound === "true"
+    ) {
+      return;
+    }
+
+    button.dataset.pbBound = "true";
 
     button.addEventListener(
       "click",
       async () => {
-
         if (
           !navigator.clipboard ||
           !navigator.clipboard.read
         ) {
-
           toast(
             "Clipboard image access is not available in this browser.",
             true
@@ -2369,22 +2355,16 @@
           return;
         }
 
-
         try {
-
           const items =
             await navigator.clipboard.read();
 
-
-          let found =
-            false;
-
+          let found = false;
 
           for (
             const clipboardItem
             of items
           ) {
-
             const imageType =
               clipboardItem.types.find(
                 type =>
@@ -2393,57 +2373,46 @@
                   )
               );
 
-
             if (!imageType) {
               continue;
             }
-
 
             const blob =
               await clipboardItem.getType(
                 imageType
               );
 
-
             const extension =
               imageType.includes("png")
                 ? "png"
-                : "jpg";
-
+                : imageType.includes("webp")
+                  ? "webp"
+                  : "jpg";
 
             const file =
               new File(
                 [blob],
                 `clipboard-${Date.now()}.${extension}`,
                 {
-                  type:
-                    imageType
+                  type: imageType
                 }
               );
-
 
             imageQueue.addFiles(
               [file]
             );
 
-
-            found =
-              true;
-
+            found = true;
             break;
           }
 
-
           if (!found) {
-
             toast(
               "No image was found in the clipboard.",
               true
             );
           }
-
         } catch (error) {
-
           console.error(error);
 
           toast(
@@ -2454,17 +2423,28 @@
       }
     );
 
-
     document.addEventListener(
       "paste",
       event => {
+        const target =
+          event.target;
+
+        if (
+          target &&
+          (
+            target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable
+          )
+        ) {
+          return;
+        }
 
         const clipboardItems =
           Array.from(
             event.clipboardData?.items ||
             []
           );
-
 
         const imageItem =
           clipboardItems.find(
@@ -2474,22 +2454,19 @@
               )
           );
 
-
         if (!imageItem) return;
-
 
         const blob =
           imageItem.getAsFile();
 
-
         if (!blob) return;
-
 
         const extension =
           blob.type.includes("png")
             ? "png"
-            : "jpg";
-
+            : blob.type.includes("webp")
+              ? "webp"
+              : "jpg";
 
         const file =
           new File(
@@ -2501,11 +2478,9 @@
             }
           );
 
-
         imageQueue.addFiles(
           [file]
         );
-
 
         toast(
           "Image pasted from clipboard."
@@ -2522,24 +2497,27 @@
   function initImageSorting(
     imageQueue
   ) {
-
     const button =
       $("#sort-images");
 
-
     if (!button) return;
 
+    if (
+      button.dataset.pbBound === "true"
+    ) {
+      return;
+    }
+
+    button.dataset.pbBound = "true";
 
     button.addEventListener(
       "click",
       () => {
-
         if (
           !imageQueue.items.length
         ) {
           return;
         }
-
 
         imageQueue.sortByName();
 
@@ -2549,21 +2527,20 @@
       }
     );
 
-
     const originalRender =
       imageQueue.render.bind(
         imageQueue
       );
 
-
     imageQueue.render =
       function () {
-
         originalRender();
 
         button.disabled =
           this.items.length === 0;
       };
+
+    imageQueue.render();
   }
 
 
@@ -2578,13 +2555,11 @@
 
 
   function initPDFTools() {
-
     const mergeButton =
       $("#choose-merge-pdfs");
 
     const mergeInput =
       $("#input-merge-pdfs");
-
 
     const splitButton =
       $("#choose-split-pdf");
@@ -2592,43 +2567,40 @@
     const splitInput =
       $("#input-split-pdf");
 
-
     const extractButton =
       $("#choose-extract-pdf");
 
     const extractInput =
       $("#input-extract-pdf");
 
-
     if (
       mergeButton &&
-      mergeInput
+      mergeInput &&
+      mergeButton.dataset.pbBound !== "true"
     ) {
+      mergeButton.dataset.pbBound = "true";
 
       mergeButton.addEventListener(
         "click",
-        () =>
-          mergeInput.click()
+        event => {
+          event.preventDefault();
+          mergeInput.click();
+        }
       );
-
 
       mergeInput.addEventListener(
         "change",
         async () => {
-
           const files =
             Array.from(
               mergeInput.files || []
             );
 
-
           mergeInput.value = "";
-
 
           if (
             files.length < 2
           ) {
-
             toast(
               "Select at least two PDF files to merge.",
               true
@@ -2637,40 +2609,35 @@
             return;
           }
 
-
-          await mergePDFs(
-            files
-          );
+          await mergePDFs(files);
         }
       );
     }
 
-
     if (
       splitButton &&
-      splitInput
+      splitInput &&
+      splitButton.dataset.pbBound !== "true"
     ) {
+      splitButton.dataset.pbBound = "true";
 
       splitButton.addEventListener(
         "click",
-        () =>
-          splitInput.click()
+        event => {
+          event.preventDefault();
+          splitInput.click();
+        }
       );
-
 
       splitInput.addEventListener(
         "change",
         async () => {
-
           const file =
             splitInput.files?.[0];
 
-
           splitInput.value = "";
 
-
           if (!file) return;
-
 
           openPDFWorkspace(
             "split",
@@ -2680,32 +2647,30 @@
       );
     }
 
-
     if (
       extractButton &&
-      extractInput
+      extractInput &&
+      extractButton.dataset.pbBound !== "true"
     ) {
+      extractButton.dataset.pbBound = "true";
 
       extractButton.addEventListener(
         "click",
-        () =>
-          extractInput.click()
+        event => {
+          event.preventDefault();
+          extractInput.click();
+        }
       );
-
 
       extractInput.addEventListener(
         "change",
         async () => {
-
           const file =
             extractInput.files?.[0];
 
-
           extractInput.value = "";
 
-
           if (!file) return;
-
 
           openPDFWorkspace(
             "extract",
@@ -2715,12 +2680,14 @@
       );
     }
 
-
     const close =
       $("#close-pdf-workspace");
 
-
-    if (close) {
+    if (
+      close &&
+      close.dataset.pbBound !== "true"
+    ) {
+      close.dataset.pbBound = "true";
 
       close.addEventListener(
         "click",
@@ -2728,12 +2695,14 @@
       );
     }
 
-
     const process =
       $("#pdf-workspace-action");
 
-
-    if (process) {
+    if (
+      process &&
+      process.dataset.pbBound !== "true"
+    ) {
+      process.dataset.pbBound = "true";
 
       process.addEventListener(
         "click",
@@ -2741,12 +2710,14 @@
       );
     }
 
-
     const clear =
       $("#pdf-workspace-clear");
 
-
-    if (clear) {
+    if (
+      clear &&
+      clear.dataset.pbBound !== "true"
+    ) {
+      clear.dataset.pbBound = "true";
 
       clear.addEventListener(
         "click",
@@ -2760,12 +2731,8 @@
      MERGE PDFs
      ========================================================== */
 
-  async function mergePDFs(
-    files
-  ) {
-
+  async function mergePDFs(files) {
     if (!window.PDFLib) {
-
       toast(
         "PDF library could not load.",
         true
@@ -2774,33 +2741,34 @@
       return;
     }
 
+    state.cancelling = false;
 
     try {
-
       showProgress(
         "Merging PDFs…",
         0
       );
 
-
       const {
         PDFDocument
       } = window.PDFLib;
 
-
       const output =
         await PDFDocument.create();
 
+      let totalPages = 0;
 
       for (
         let index = 0;
         index < files.length;
         index++
       ) {
+        if (state.cancelling) {
+          break;
+        }
 
         const file =
           files[index];
-
 
         updateProgress(
           `Reading PDF ${
@@ -2809,16 +2777,13 @@
           (index / files.length) * 90
         );
 
-
         const bytes =
           await file.arrayBuffer();
-
 
         const source =
           await PDFDocument.load(
             bytes
           );
-
 
         const pages =
           await output.copyPages(
@@ -2826,51 +2791,60 @@
             source.getPageIndices()
           );
 
+        pages.forEach(page => {
+          output.addPage(page);
+        });
 
-        pages.forEach(
-          page =>
-            output.addPage(page)
+        totalPages +=
+          pages.length;
+      }
+
+      if (state.cancelling) {
+        toast(
+          "PDF merge cancelled."
+        );
+
+        return;
+      }
+
+      if (!totalPages) {
+        throw new Error(
+          "No PDF pages were found."
         );
       }
 
-
       const bytes =
         await output.save();
-
 
       downloadBytes(
         bytes,
         `merged-pdf-${dateStamp()}.pdf`
       );
 
-
       bumpTicket();
-
 
       updateProgress(
         "PDFs merged successfully.",
         100
       );
 
-
       toast(
         "PDFs merged successfully."
       );
-
     } catch (error) {
-
       console.error(error);
 
       toast(
-        "Could not merge these PDFs.",
+        error?.message ||
+          "Could not merge these PDFs.",
         true
       );
-
     } finally {
+      state.cancelling = false;
 
       setTimeout(
         hideProgress,
-        800
+        900
       );
     }
   }
@@ -2884,53 +2858,44 @@
     mode,
     file
   ) {
-
     pdfWorkspace.mode =
       mode;
 
     pdfWorkspace.file =
       file;
 
+    state.activeWorkspace =
+      "pdf";
 
     const workspace =
       $("#pdf-workspace");
 
-
     if (!workspace) return;
-
 
     workspace.hidden =
       false;
 
-
     const name =
       $("#workspace-file-name");
-
 
     const info =
       $("#workspace-file-info");
 
-
     const action =
       $("#pdf-workspace-action");
-
 
     const range =
       $("#pdf-page-range");
 
-
     const splitEvery =
       $("#pdf-split-every-page");
-
 
     if (name) {
       name.textContent =
         file.name;
     }
 
-
     if (info) {
-
       info.textContent =
         `${formatBytes(
           file.size
@@ -2941,32 +2906,30 @@
         }`;
     }
 
-
     if (range) {
       range.value = "";
     }
 
-
     if (splitEvery) {
-
       splitEvery.checked =
         false;
 
-      splitEvery.parentElement.style.display =
-        mode === "split"
-          ? ""
-          : "none";
+      if (
+        splitEvery.parentElement
+      ) {
+        splitEvery.parentElement.style.display =
+          mode === "split"
+            ? ""
+            : "none";
+      }
     }
 
-
     if (action) {
-
       action.textContent =
         mode === "split"
           ? "Split PDF"
           : "Extract Pages";
     }
-
 
     workspace.scrollIntoView({
       behavior: "smooth",
@@ -2976,17 +2939,17 @@
 
 
   function closePDFWorkspace() {
-
     pdfWorkspace.mode =
       null;
 
     pdfWorkspace.file =
       null;
 
+    state.activeWorkspace =
+      null;
 
     const workspace =
       $("#pdf-workspace");
-
 
     if (workspace) {
       workspace.hidden =
@@ -2996,18 +2959,14 @@
 
 
   async function processPDFWorkspace() {
-
     if (
       !pdfWorkspace.file ||
       !pdfWorkspace.mode
     ) {
-
       return;
     }
 
-
     if (!window.PDFLib) {
-
       toast(
         "PDF library could not load.",
         true
@@ -3016,65 +2975,62 @@
       return;
     }
 
+    state.cancelling = false;
 
     try {
-
       showProgress(
         "Reading PDF…",
         10
       );
 
-
       const bytes =
         await pdfWorkspace.file.arrayBuffer();
-
 
       const {
         PDFDocument
       } = window.PDFLib;
-
 
       const source =
         await PDFDocument.load(
           bytes
         );
 
-
       const pageCount =
         source.getPageCount();
 
+      if (!pageCount) {
+        throw new Error(
+          "This PDF contains no pages."
+        );
+      }
 
       if (
         pdfWorkspace.mode === "split"
       ) {
-
         await processSplitPDF(
           source,
           pageCount
         );
-
       } else {
-
         await processExtractPDF(
           source,
           pageCount
         );
       }
-
     } catch (error) {
-
       console.error(error);
 
       toast(
-        "Could not process this PDF.",
+        error?.message ||
+          "Could not process this PDF.",
         true
       );
-
     } finally {
+      state.cancelling = false;
 
       setTimeout(
         hideProgress,
-        800
+        900
       );
     }
   }
@@ -3088,28 +3044,23 @@
     source,
     pageCount
   ) {
-
     const {
       PDFDocument
     } = window.PDFLib;
 
-
     const splitEvery =
       $("#pdf-split-every-page")
         ?.checked;
-
 
     const rangeText =
       $("#pdf-page-range")
         ?.value
         .trim();
 
-
     if (
       !splitEvery &&
       !rangeText
     ) {
-
       toast(
         "Enter page numbers or choose split every page.",
         true
@@ -3118,14 +3069,19 @@
       return;
     }
 
-
     if (splitEvery) {
-
       for (
         let i = 0;
         i < pageCount;
         i++
       ) {
+        if (state.cancelling) {
+          toast(
+            "PDF split cancelled."
+          );
+
+          return;
+        }
 
         updateProgress(
           `Creating page ${
@@ -3134,10 +3090,8 @@
           (i / pageCount) * 90
         );
 
-
         const output =
           await PDFDocument.create();
-
 
         const [
           page
@@ -3147,15 +3101,10 @@
             [i]
           );
 
-
-        output.addPage(
-          page
-        );
-
+        output.addPage(page);
 
         const bytes =
           await output.save();
-
 
         downloadBytes(
           bytes,
@@ -3163,24 +3112,19 @@
         );
       }
 
-
       bumpTicket();
-
 
       toast(
         `${pageCount} individual PDF files created.`
       );
-
 
       updateProgress(
         "Split complete.",
         100
       );
 
-
       return;
     }
-
 
     const pages =
       parsePageRange(
@@ -3188,9 +3132,7 @@
         pageCount
       );
 
-
     if (!pages.length) {
-
       toast(
         "No valid pages were selected.",
         true
@@ -3199,10 +3141,8 @@
       return;
     }
 
-
     const output =
       await PDFDocument.create();
-
 
     const copied =
       await output.copyPages(
@@ -3210,31 +3150,25 @@
         pages
       );
 
-
     copied.forEach(
       page =>
         output.addPage(page)
     );
 
-
     const outputBytes =
       await output.save();
-
 
     downloadBytes(
       outputBytes,
       `split-pages-${dateStamp()}.pdf`
     );
 
-
     bumpTicket();
-
 
     updateProgress(
       "Split complete.",
       100
     );
-
 
     toast(
       `${pages.length} pages exported.`
@@ -3250,15 +3184,12 @@
     source,
     pageCount
   ) {
-
     const rangeText =
       $("#pdf-page-range")
         ?.value
         .trim();
 
-
     if (!rangeText) {
-
       toast(
         "Enter the pages you want to extract.",
         true
@@ -3267,16 +3198,13 @@
       return;
     }
 
-
     const pages =
       parsePageRange(
         rangeText,
         pageCount
       );
 
-
     if (!pages.length) {
-
       toast(
         "No valid pages were selected.",
         true
@@ -3285,15 +3213,12 @@
       return;
     }
 
-
     const {
       PDFDocument
     } = window.PDFLib;
 
-
     const output =
       await PDFDocument.create();
-
 
     const copied =
       await output.copyPages(
@@ -3301,31 +3226,25 @@
         pages
       );
 
-
     copied.forEach(
       page =>
         output.addPage(page)
     );
 
-
     const bytes =
       await output.save();
-
 
     downloadBytes(
       bytes,
       `extracted-pages-${dateStamp()}.pdf`
     );
 
-
     bumpTicket();
-
 
     updateProgress(
       "Pages extracted.",
       100
     );
-
 
     toast(
       `${pages.length} page${
@@ -3345,106 +3264,83 @@
     value,
     pageCount
   ) {
-
     const result =
       new Set();
 
-
     const parts =
-      String(value)
+      String(value || "")
         .split(",");
 
+    parts.forEach(part => {
+      const token =
+        part.trim();
 
-    parts.forEach(
-      part => {
+      if (!token) return;
 
-        const token =
-          part.trim();
-
-
-        if (!token) return;
-
-
-        if (
-          /^\d+$/.test(
-            token
-          )
-        ) {
-
-          const page =
-            Number(token);
-
-
-          if (
-            page >= 1 &&
-            page <= pageCount
-          ) {
-
-            result.add(
-              page - 1
-            );
-          }
-
-
-          return;
-        }
-
-
-        const match =
-          /^(\d+)\s*-\s*(\d+)$/
-            .exec(token);
-
-
-        if (!match) return;
-
-
-        let start =
-          Number(match[1]);
-
-        let end =
-          Number(match[2]);
-
+      if (
+        /^\d+$/.test(token)
+      ) {
+        const page =
+          Number(token);
 
         if (
-          start > end
+          page >= 1 &&
+          page <= pageCount
         ) {
-
-          [
-            start,
-            end
-          ] = [
-            end,
-            start
-          ];
-        }
-
-
-        start =
-          Math.max(
-            1,
-            start
-          );
-
-        end =
-          Math.min(
-            pageCount,
-            end
-          );
-
-
-        for (
-          let page = start;
-          page <= end;
-          page++
-        ) {
-
           result.add(
             page - 1
           );
         }
-      }
-    );
 
+        return;
+      }
+
+      const match =
+        /^(\d+)\s*-\s*(\d+)$/
+          .exec(token);
+
+      if (!match) return;
+
+      let start =
+        Number(match[1]);
+
+      let end =
+        Number(match[2]);
+
+      if (
+        start > end
+      ) {
+        [
+          start,
+          end
+        ] = [
+          end,
+          start
+        ];
+      }
+
+      start =
+        Math.max(
+          1,
+          start
+        );
+
+      end =
+        Math.min(
+          pageCount,
+          end
+        );
+
+      for (
+        let page = start;
+        page <= end;
+        page++
+      ) {
+        result.add(
+          page - 1
+        );
+      }
+    });
 
     return Array.from(
       result
@@ -3459,24 +3355,29 @@
      ========================================================== */
 
   function initCancel() {
-
     const button =
       $("#cancel-conversion");
 
-
     if (!button) return;
 
+    if (
+      button.dataset.pbBound === "true"
+    ) {
+      return;
+    }
+
+    button.dataset.pbBound = "true";
 
     button.addEventListener(
       "click",
-      () => {
+      event => {
+        event.preventDefault();
 
         state.cancelling =
           true;
 
-
         toast(
-          "Conversion cancelled."
+          "Stopping conversion…"
         );
       }
     );
@@ -3488,29 +3389,30 @@
      ========================================================== */
 
   function initBrandHome() {
-
     const brand =
       $("#brandHome");
 
-
     if (!brand) return;
 
+    if (
+      brand.dataset.pbBound === "true"
+    ) {
+      return;
+    }
+
+    brand.dataset.pbBound = "true";
 
     brand.addEventListener(
       "click",
       event => {
-
         event.preventDefault();
-
 
         const firstTab =
           $("#tab-images");
 
-
         if (firstTab) {
           firstTab.click();
         }
-
 
         window.scrollTo({
           top: 0,
@@ -3526,26 +3428,21 @@
      ========================================================== */
 
   function dateStamp() {
-
     const now =
       new Date();
 
-
     const year =
       now.getFullYear();
-
 
     const month =
       String(
         now.getMonth() + 1
       ).padStart(2, "0");
 
-
     const day =
       String(
         now.getDate()
       ).padStart(2, "0");
-
 
     return `${year}-${month}-${day}`;
   }
@@ -3556,15 +3453,16 @@
      ========================================================== */
 
   function init() {
+    if (state.initialized) {
+      return;
+    }
+
+    state.initialized = true;
 
     initTabs();
-
     initTheme();
-
     initCancel();
-
     initBrandHome();
-
 
     const imageQueue =
       new FileQueue({
@@ -3599,7 +3497,6 @@
           "images-count"
       });
 
-
     const wordQueue =
       new FileQueue({
         name: "word",
@@ -3626,7 +3523,6 @@
         countId:
           "word-count"
       });
-
 
     const documentQueue =
       new FileQueue({
@@ -3659,25 +3555,19 @@
           "docs-count"
       });
 
-
     initClipboard(
       imageQueue
     );
-
 
     initImageSorting(
       imageQueue
     );
 
-
     initPDFTools();
 
-
-    /* Make sure initial button states are correct. */
     imageQueue.render();
     wordQueue.render();
     documentQueue.render();
-
 
     console.log(
       "Press & Bind initialized successfully."
@@ -3693,14 +3583,14 @@
     document.readyState ===
     "loading"
   ) {
-
     document.addEventListener(
       "DOMContentLoaded",
-      init
+      init,
+      {
+        once: true
+      }
     );
-
   } else {
-
     init();
   }
 

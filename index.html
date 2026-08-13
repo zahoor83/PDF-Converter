@@ -168,52 +168,38 @@
         <!-- Dropzone -->
 
         <div
-          class="dropzone"
-          id="dropzone-images"
-          tabindex="0"
-          role="button"
-          aria-label="Add image files"
-        >
+  class="dropzone"
+  id="dropzone-images"
+  tabindex="0"
+  role="button"
+  aria-label="Add image files"
+>
+  <div class="dropzone-content">
 
-          <div class="dropzone-art" aria-hidden="true">
-            <span class="sheet sheet-1"></span>
-            <span class="sheet sheet-2"></span>
-            <span class="sheet sheet-3"></span>
+    <div class="upload-plus" aria-hidden="true">+</div>
 
-            <span class="dropzone-plus">+</span>
-          </div>
+    <div class="dropzone-title">
+      Drop images here
+    </div>
 
-          <p class="dropzone-title">
-            Drop images here
-          </p>
+    <p class="dropzone-sub">
+      or click to browse
+    </p>
 
-          <div class="dropzone-content">
+    <p class="dropzone-formats">
+      JPG · JPEG · PNG · WEBP · GIF · BMP · SVG
+    </p>
 
-  <div class="upload-plus" aria-hidden="true">+</div>
+    <input
+      type="file"
+      id="input-images"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml"
+      multiple
+      hidden
+    />
 
-  <div class="dropzone-title">
-    Drop images here
   </div>
-
-  <p class="dropzone-sub">
-    or click to browse
-  </p>
-
-  <p class="dropzone-formats">
-    JPG · JPEG · PNG · WEBP · GIF · BMP · SVG
-  </p>
-
-  <input
-    type="file"
-    id="input-images"
-    accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml"
-    multiple
-    hidden
-  />
-
 </div>
-
-        </div>
 
 
         <!-- Image Options -->
