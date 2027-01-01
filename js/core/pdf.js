@@ -32,6 +32,7 @@ export async function openForView(file) {
     data: new Uint8Array(await file.arrayBuffer()),
     cMapUrl: vendorUrl('pdfjs/cmaps/'),
     cMapPacked: true,
+    fontExtraProperties: true, // keeps the font's own name, which tells Edit text about bold and italic
     standardFontDataUrl: vendorUrl('pdfjs/standard_fonts/'),
     wasmUrl: vendorUrl('pdfjs/wasm/'),
   });
@@ -64,6 +65,12 @@ export async function renderPage(doc, pageNumber, { scale, maxPixels = 16_000_00
 async function copyInto(target, source, indexes) {
   for (const page of await target.copyPages(source, indexes)) target.addPage(page);
 }
+
+/** The library writes "?" for letters a standard font lacks, so this has to be asked first. */
+export const canWrite = (font, text) => {
+  const known = new Set(font.getCharacterSet());
+  return [...text].every((letter) => known.has(letter.codePointAt(0)) || /\s/.test(letter));
+};
 
 export const suffix = (file, text) => `${stemOf(file.name)}-${text}.pdf`;
 

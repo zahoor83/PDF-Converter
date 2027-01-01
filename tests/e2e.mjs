@@ -313,6 +313,9 @@ const tests = {
     assert.equal(filled.getTextField('full_name').getText(), 'Zahoor Ahmed');
     assert.ok(filled.getCheckBox('agree').isChecked());
     assert.deepEqual(filled.getDropdown('city').getSelected(), ['Karachi']);
+    await page.getByLabel('full name').fill('ظہور');
+    await assert.rejects(run(page), /For Urdu or Arabic/);
+    await page.getByLabel('full name').fill('Zahoor Ahmed');
     await page.check('#option-flatten');
     assert.match((await text((await run(page))[0].bytes))[0], /Zahoor Ahmed/);
     return page;
@@ -354,6 +357,136 @@ const tests = {
     assert.match(bytes.toString('utf8'), /پاکستان/);
     return page;
   },
+  async 'edit text: old words leave the file'() {
+    const page = await open('edit-text', [file('offer.pdf', await makePdf(2, { prefix: 'Price' }))]);
+    await page.getByRole('button', { name: 'Edit: Price 1' }).click();
+    await page.fill('#edit-words', 'Cost 99');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await page.getByRole('button', { name: 'Edit: Price 2' }).click();
+    await page.fill('#edit-words', 'قیمت');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    const [{ bytes }] = await run(page);
+    assert.deepEqual(await text(bytes), ['Cost 99', '']);
+    assert.equal(await page.locator('.message.warning').count(), 0);
+    return page;
+  },
+  async 'edit text: a document made by this app, and a rotated page'() {
+    const maker = await open('documents', [file('letter.md', Buffer.from('# Heading\n\nFirst line here.\n\nSecond **bold** line.'))]);
+    const [{ bytes: made }] = await run(maker);
+    const page = await open('edit-text', [file('letter.pdf', made)]);
+    await page.getByRole('button', { name: 'Edit: Heading' }).click();
+    assert.ok(await page.getByRole('checkbox', { name: 'Bold' }).isChecked(), 'bold is recognised');
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Edit: First line here.' }).click();
+    await page.fill('#edit-words', 'Changed line.');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    assert.match((await text((await run(page))[0].bytes))[0], /^Heading Second bold line\. ?Changed line\.$/);
+    const turned = await open('edit-text', [file('turned.pdf', await makePdf(1, { rotate: 90 }))]);
+    await turned.getByRole('button', { name: 'Edit: Page 1' }).click();
+    await turned.getByRole('button', { name: 'Delete line' }).click();
+    assert.deepEqual(await text((await run(turned))[0].bytes), ['']);
+    page.problems.push(...maker.problems, ...turned.problems);
+    return page;
+  },
+  async 'annotate: every kind of mark'() {
+    const page = await open('annotate', [file('notes.pdf', await makePdf(1, { rotate: 90 }))]);
+    await page.waitForSelector('.stage-sheet canvas');
+    await page.locator('.stage-sheet').scrollIntoViewIfNeeded();
+    const area = await page.locator('.stage-sheet').boundingBox();
+    const drag = async (name, x0, y0, x1, y1) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.mouse.move(area.x + area.width * x0, area.y + area.height * y0);
+      await page.mouse.down();
+      await page.mouse.move(area.x + area.width * x1, area.y + area.height * y1, { steps: 6 });
+      await page.mouse.up();
+    };
+    await drag('Highlight', 0.8, 0.12, 0.9, 0.4);
+    await drag('Pen', 0.1, 0.5, 0.3, 0.7);
+    await drag('Box', 0.1, 0.1, 0.3, 0.3);
+    await drag('Arrow', 0.4, 0.4, 0.6, 0.6);
+    await drag('Line', 0.4, 0.8, 0.7, 0.8);
+    await page.getByRole('button', { name: 'Text', exact: true }).click();
+    await page.mouse.click(area.x + area.width * 0.4, area.y + area.height * 0.15);
+    await page.fill('#stamp-text', 'Check this');
+    await page.getByRole('button', { name: 'Add text' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.draw svg > *').length === 6);
+    await page.locator('.stage-sheet').screenshot({ path: 'test-results/annotate-preview.png' });
+    const [{ bytes }] = await run(page);
+    assert.deepEqual(await text(bytes), ['Page 1']);
+    return page;
+  },
+  async 'long image and print'() {
+    const source = [file('book.pdf', await makePdf(3))];
+    const page = await open('pdf-to-long-image', source);
+    await page.selectOption('#option-width', '720');
+    await page.selectOption('#option-format', 'png');
+    const [{ bytes, name }] = await run(page);
+    assert.equal(name, 'book-long.png');
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [720, 3240]);
+    await page.setInputFiles('#file-input', [file('tall.pdf', await makePdf(20))]);
+    assert.equal((await run(page)).length, 2);
+    const second = await open('print', source);
+    await second.fill('#option-pages', '2-3');
+    await second.click('.options button[type=submit]:enabled');
+    await second.getByRole('button', { name: 'Print', exact: true }).waitFor();
+    assert.equal((await getDocument({ data: new Uint8Array(await second.pdf({ preferCSSPageSize: true })), verbosity: 0 }).promise).numPages, 2);
+    page.problems.push(...second.problems);
+    return page;
+  },
+  async 'my files: import, folders, bin, favourites'() {
+    const page = await open('merge');
+    const go = (hash) => page.evaluate((to) => { location.hash = to; }, hash);
+    const menu = async (item, choice) => {
+      await page.getByRole('button', { name: `Options for ${item}` }).click();
+      await page.getByRole('button', { name: choice, exact: true }).click();
+    };
+    await go('#/files');
+    await page.setInputFiles('#import-input', [file('a.pdf', await makePdf(1, { prefix: 'A' })), file('b.pdf', await makePdf(1, { prefix: 'B' }))]);
+    await page.getByRole('button', { name: 'New folder' }).click();
+    await page.fill('#ask-input', 'Office');
+    await page.getByRole('button', { name: 'Create folder' }).click();
+    await page.getByRole('link', { name: /Office/ }).waitFor();
+    await menu('a.pdf', 'Move to a folder');
+    await page.getByRole('dialog').getByRole('button', { name: 'Office' }).click();
+    await page.getByText('1 item', { exact: true }).waitFor();
+    await menu('b.pdf', 'Rename');
+    await page.fill('#ask-input', 'bill');
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await menu('bill.pdf', 'Add to Favourites');
+    await menu('bill.pdf', 'Move to recycle bin');
+    await menu('Office', 'Move to recycle bin');
+    await page.getByText('No files yet').waitFor();
+    await page.reload(); // everything must survive a restart
+    await go('#/bin');
+    await page.locator('li', { hasText: 'bill.pdf' }).getByRole('button', { name: 'Restore' }).click();
+    await page.locator('li', { hasText: 'bill.pdf' }).waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Empty bin' }).click();
+    await page.getByRole('button', { name: 'Delete for good', exact: true }).click();
+    await page.getByText('The recycle bin is empty.').waitFor();
+    await go('#/favourites');
+    await page.locator('main').getByText('bill.pdf').waitFor();
+    await go('#/tools');
+    await page.fill('#tool-search', 'split');
+    await page.getByRole('button', { name: 'Add Split PDF to Favourites' }).click();
+    await go('#/favourites');
+    await page.getByRole('link', { name: /Split PDF/ }).first().waitFor();
+    await go('#/split');
+    await page.getByRole('button', { name: 'From My files' }).click();
+    await page.getByLabel('bill.pdf').check();
+    await page.getByRole('button', { name: 'Use these files' }).click();
+    await page.fill('#option-pages', '1');
+    assert.deepEqual(await text((await run(page))[0].bytes), ['B 1']);
+    await page.getByRole('button', { name: 'Save to My files' }).click();
+    await page.getByText('Saved in My files.').waitFor();
+    await page.evaluate(() => { location.hash = '#/recent'; });
+    await page.locator('main').getByText('bill-extracted.pdf').waitFor();
+    const left = await page.evaluate(() => new Promise((resolve) => {
+      indexedDB.open('zakpdf').onsuccess = (e) => { e.target.result.transaction('blobs').objectStore('blobs').count().onsuccess = (r) => resolve(r.target.result); };
+    }));
+    assert.equal(left, 2, 'deleted files leave nothing behind');
+    return page;
+  },
   async 'damaged and wrong files are explained'() {
     const page = await open('merge', [file('broken.pdf', Buffer.from('not a pdf')), file('ok.pdf', await makePdf(1))]);
     await page.waitForSelector('.file-meta.bad');
@@ -371,6 +504,8 @@ const tests = {
     await page.goto(origin);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'no sideways scrolling');
+    assert.deepEqual(await page.locator('.tabbar .tab').allInnerTexts(), ['Home', 'Recent', 'Favourite', 'Tools']);
+    await page.screenshot({ path: 'test-results/phone-home.png' });
     await page.evaluate(() => {
       const event = new Event('beforeinstallprompt', { cancelable: true });
       event.prompt = () => { window.prompted = true; };

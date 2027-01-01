@@ -1,7 +1,7 @@
 // Edit text, annotate, long image and print.
 import { loadPdfLib } from './libs.js';
 import { canvasToBytes } from './images.js';
-import { openForEdit, openForView, renderPage, suffix, viewOf } from './pdf.js';
+import { canWrite, openForEdit, openForView, renderPage, suffix, viewOf } from './pdf.js';
 import { removeLine } from './content-edit.js';
 import { UserError, parsePageRange, stemOf } from './util.js';
 
@@ -114,9 +114,7 @@ export async function editText({ files: [file], plan }) {
     const name = STANDARD[line.family][(bold ? 1 : 0) + (italic ? 2 : 0)];
     if (!fonts.has(name)) fonts.set(name, await pdf.embedFont(StandardFonts[name]));
     const font = fonts.get(name);
-    let width = null;
-    try { width = font.widthOfTextAtSize(text, size); } catch { /* letters outside the standard fonts */ }
-    if (width === null) {
+    if (!canWrite(font, text)) {
       const art = await wordsAsImage(text, { bold, italic, color });
       const start = line.rtl ? line.width - art.width * size : 0;
       page.drawImage(await pdf.embedPng(art.bytes), { ...at(start, -art.below * size), width: art.width * size, height: art.height * size });

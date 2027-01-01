@@ -1,7 +1,7 @@
 // Sign, crop, redact, forms, text extraction, OCR, pages per sheet and document details.
 import { loadPdfLib, loadTesseract, loadZip, vendorUrl } from './libs.js';
 import { canvasToBytes } from './images.js';
-import { openForEdit, openForView, renderPage, suffix, viewOf } from './pdf.js';
+import { canWrite, openForEdit, openForView, renderPage, suffix, viewOf } from './pdf.js';
 import { PAGE_SIZES_MM, UserError, extOf, mmToPt, escapeHTML, stemOf } from './util.js';
 
 /* ---------- Sign ---------- */
@@ -98,9 +98,14 @@ export async function readForm(file) {
 
 export async function fillForm({ files: [file], options, plan }) {
   if (!plan?.fields) throw new UserError('This PDF has no fillable fields. Use Sign & add text instead.');
-  const { PDFTextField, PDFCheckBox } = await loadPdfLib();
+  const { PDFTextField, PDFCheckBox, StandardFonts } = await loadPdfLib();
   const pdf = await openForEdit(file);
   const form = pdf.getForm();
+  const refuse = () => {
+    throw new UserError('Form fields accept English and Western European letters only. For Urdu or Arabic, use Sign & add text.');
+  };
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  if (Object.values(plan.values).some((value) => typeof value === 'string' && !canWrite(font, value))) refuse();
   for (const [name, value] of Object.entries(plan.values)) {
     const field = form.getField(name);
     if (field instanceof PDFTextField) field.setText(value);
@@ -113,7 +118,7 @@ export async function fillForm({ files: [file], options, plan }) {
     return { outputs: [{ name: suffix(file, 'filled'), bytes: await pdf.save() }] };
   } catch (error) {
     if (/encode/i.test(error.message)) {
-      throw new UserError('Form fields accept English and Western European letters only. For Urdu or Arabic, use Sign & add text.');
+      refuse();
     }
     throw error;
   }

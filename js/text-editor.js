@@ -59,7 +59,7 @@ export function textEditor(doc, onChange) {
         el.style.background = edit.paper;
         const scale = view.sheet.clientHeight * (line.box.h / (1.2 * line.size)); // screen pixels for one PDF point
         const words = h('span', { dir: 'auto' }, edit.text);
-        words.style.cssText = `color:${edit.color};font:${edit.italic ? 'italic ' : ''}${edit.bold ? 700 : 400} ${edit.size * scale}px/1 ${{ sans: 'Arial,sans-serif', serif: '"Times New Roman",serif', mono: '"Courier New",monospace' }[line.family]}`;
+        words.style.cssText = `${line.rtl ? 'right' : 'left'}:0;color:${edit.color};font:${edit.italic ? 'italic ' : ''}${edit.bold ? 700 : 400} ${edit.size * scale}px/1 ${{ sans: 'Arial,sans-serif', serif: '"Times New Roman",serif', mono: '"Courier New",monospace' }[line.family]}`;
         if (Math.abs(line.angle) < 0.01) el.append(words);
       }
       return el;
