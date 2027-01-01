@@ -28,8 +28,8 @@ $('#nav').append(
     ...TOOLS.filter((tool) => tool.group === group).map((tool) => navLink(`#/${tool.id}`, tool.icon, tool.title)),
   ]),
 );
-$('#tabbar').append(...[['#/', 'home', 'Home'], ['#/recent', 'recent', 'Recent'], ['#/favourites', 'star', 'Favourite'], ['#/tools', 'tools', 'Tools']]
-  .map(([href, name, label]) => h('a.tab', { href, 'data-route': href, html: icon(name) }, h('span', {}, label))));
+$('#tabbar').append(...[['#/', 'home', 'Home', '#c8171e'], ['#/recent', 'recent', 'Recent', '#2f62b5'], ['#/favourites', 'star', 'Favourite', '#a06a08'], ['#/tools', 'tools', 'Tools', '#24805e']]
+  .map(([href, name, label, hue]) => h('a.tab', { href, 'data-route': href, style: `--hue:${hue}` }, h('span.medal', { html: icon(name) }), h('span', {}, label))));
 $('#install-side').innerHTML = `${icon('install')}Install app`;
 $('#theme').innerHTML = `${icon('theme')}<span></span>`;
 $('#menu').innerHTML = icon('menu');
@@ -96,6 +96,16 @@ function quickDrop() {
   return h('div', {}, area, input);
 }
 
+// Deep classic colours; white text reads clearly on every one of them.
+const COLOURS = ['#b3202a', '#234a8a', '#1d6b4f', '#6d3a86', '#a84a12', '#146a78', '#a02c62', '#4a44a0', '#75590f', '#44546a'];
+const ORDER = [...PLACES.map((place) => place.href), ...TOOLS.map((tool) => `#/${tool.id}`), '#/tools'];
+
+/** A colour that always belongs to the same tool, and a start time so that neighbours do not move together. */
+const look = (href) => {
+  const i = ORDER.indexOf(href);
+  return `--hue:${COLOURS[i % COLOURS.length]};--start:${-((i * 1.7) % 5).toFixed(1)}s`;
+};
+
 const favourites = () => store.get('zakpdf-favourites', []).map(toolById).filter(Boolean);
 
 /** A tool card with its star. onStar runs after the favourites change. */
@@ -110,10 +120,10 @@ function card(tool, onStar) {
     next.querySelector('button').focus();
     onStar?.();
   }, { 'aria-pressed': String(starred) });
-  return h('div.card-wrap', {}, h('a.card', { href: `#/${tool.id}`, html: icon(tool.icon) }, h('h3', {}, tool.title), h('p', {}, tool.description)), star);
+  return h('div.card-wrap', { style: look(`#/${tool.id}`) }, h('a.card', { href: `#/${tool.id}`, html: icon(tool.icon) }, h('h3', {}, tool.title), h('p', {}, tool.description)), star);
 }
 
-const placeCard = (place) => h('div.card-wrap', {}, h('a.card', { href: place.href, html: icon(place.icon) }, h('h3', {}, place.title), h('p', {}, place.description)));
+const placeCard = (place) => h('div.card-wrap', { style: look(place.href) }, h('a.card', { href: place.href, html: icon(place.icon) }, h('h3', {}, place.title), h('p', {}, place.description)));
 
 const toolGroups = (onStar) => GROUPS.map((group) =>
   h('section.tool-group', {}, h('h2.group-title', {}, group), h('div.cards', {},
@@ -144,15 +154,16 @@ const POPULAR = ['images', 'merge', 'edit-text', 'sign', 'compress', 'annotate']
 /** The phone home screen shows round shortcuts; larger screens show every card. */
 function dashboard(root) {
   let gone = false;
-  const tile = (href, name, title) => h('a.tile', { href, html: icon(name) }, h('span', {}, title));
+  // Only a few tiles show at once, so each takes the next colour and no two neighbours match.
+  const tile = (href, name, title, i) => h('a.tile', { href, style: look(ORDER[i]), html: icon(name) }, h('span', {}, title));
   const tiles = h('section.home-tiles');
   const drawTiles = () => {
     const starred = favourites();
     const shown = starred.length ? starred.slice(0, 6) : POPULAR.map(toolById);
     tiles.replaceChildren(
-      h('div.tiles', {}, tile('#/files', 'folder', 'My files'), tile('#/bin', 'trash', 'Recycle bin'), tile('#/print', 'print', 'Print'), tile('#/tools', 'tools', 'All tools')),
+      h('div.tiles', {}, tile('#/files', 'folder', 'My files', 0), tile('#/bin', 'trash', 'Recycle bin', 1), tile('#/print', 'print', 'Print', 2), tile('#/tools', 'tools', 'All tools', 3)),
       h('h2.group-title', {}, starred.length ? 'Your favourites' : 'Popular tools'),
-      h('div.tiles.three', {}, shown.map((tool) => tile(`#/${tool.id}`, tool.icon, tool.title))));
+      h('div.tiles.three', {}, shown.map((tool, i) => tile(`#/${tool.id}`, tool.icon, tool.title, i + 4))));
   };
   const recent = h('section');
   const drawRecent = async () => {
