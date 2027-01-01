@@ -9,7 +9,7 @@ import { stage } from './stage.js';
 import { formPanel } from './form-panel.js';
 
 const MIME = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', txt: 'text/plain;charset=utf-8',
+  pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain;charset=utf-8',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 const LARGE = 150 * 1024 * 1024;
@@ -57,7 +57,7 @@ export function openTool(tool, root, initialFiles) {
 
     const added = (tool.multiple ? fresh : fresh.slice(0, 1)).map((file) => {
       const item = { file, url: null, pages: null, error: null };
-      if (tool.id === 'images') {
+      if (tool.paste) {
         item.url = URL.createObjectURL(file);
         urls.add(item.url);
       }

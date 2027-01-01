@@ -128,3 +128,70 @@ export async function imagesToPdf({ files, options, progress, signal }) {
   }
   return { outputs };
 }
+
+/** Photo in, smaller photo out. With a target size, quality drops first and dimensions second. */
+export async function compressImages({ files, options, progress, signal }) {
+  const outputs = [];
+  const warnings = [];
+  const mime = `image/${options.format === 'jpg' ? 'jpeg' : options.format}`;
+  const target = Number(options.target) * 1024;
+  for (const [index, file] of files.entries()) {
+    signal.throwIfAborted();
+    progress(index / files.length, `Compressing ${file.name}`);
+    const image = await decode(file);
+    try {
+      const encode = async (edge, quality) => {
+        const scale = Math.min(1, edge / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        if (options.format === 'jpg') {
+          context.fillStyle = '#fff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image.source, 0, 0, canvas.width, canvas.height);
+        const bytes = await canvasToBytes(canvas, mime, quality);
+        canvas.width = 0;
+        return bytes;
+      };
+      let edge = Number(options.edge) || 8000;
+      let bytes;
+      if (target) {
+        edge = Math.min(edge, Math.max(image.width, image.height));
+        for (;;) {
+          signal.throwIfAborted();
+          bytes = null;
+          let low = 0.4;
+          let high = 0.95;
+          for (let i = 0; i < 5; i++) {
+            const quality = (low + high) / 2;
+            const attempt = await encode(edge, quality);
+            if (attempt.length <= target) {
+              bytes = attempt;
+              low = quality;
+            } else high = quality;
+          }
+          if (bytes || edge < 120) break;
+          edge *= 0.8;
+        }
+        if (!bytes) {
+          warnings.push(`“${file.name}” could not be made that small.`);
+          continue;
+        }
+      } else {
+        bytes = await encode(edge, Number(options.quality));
+        if (bytes.length >= file.size) {
+          warnings.push(`“${file.name}” is already small, so no new file was created. Try a lower quality or a smaller size.`);
+          continue;
+        }
+      }
+      const type = bytes[0] === 0x89 ? 'png' : options.format; // browsers without WebP support answer with PNG
+      outputs.push({ name: `${stemOf(file.name)}-compressed.${type}`, bytes, before: file.size });
+    } finally {
+      image.close();
+    }
+  }
+  return { outputs, warnings };
+}

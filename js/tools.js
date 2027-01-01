@@ -1,5 +1,5 @@
 // The tool catalogue. The interface is generated from this list.
-import { imagesToPdf } from './core/images.js';
+import { compressImages, imagesToPdf } from './core/images.js';
 import { documentsToPdf } from './core/document.js';
 import {
   compressPdf, mergePdfs, numberPdf, organizePdf, pdfToImages, protectPdf, splitPdf, unlockPdf, watermarkPdf,
@@ -141,6 +141,18 @@ export const TOOLS = [
       select('level', 'Compression', 'balanced', [['light', 'Light, best quality'], ['balanced', 'Balanced'], ['flatten', 'Strongest, pages become images']]),
     ],
     note: 'Light and Balanced shrink the photos and keep text selectable. Strongest turns each page into a picture, which suits scans.',
+  },
+  {
+    id: 'compress-image', icon: 'images', group: 'Finish & secure', title: 'Compress image', action: 'Compress images',
+    description: 'Shrink photos, or fit them under a size like 100 KB.',
+    accept: IMAGE_TYPES.filter((ext) => ext !== 'svg'), multiple: true, paste: true, run: compressImages,
+    options: [
+      select('target', 'Target size', '0', [['0', 'No target, use quality'], ['20', 'Under 20 KB'], ['50', 'Under 50 KB'], ['100', 'Under 100 KB'], ['200', 'Under 200 KB'], ['500', 'Under 500 KB'], ['1024', 'Under 1 MB']]),
+      select('quality', 'Quality', '0.75', [['0.5', 'Small file'], ['0.75', 'Balanced'], ['0.88', 'High']], { when: (o) => o.target === '0' }),
+      select('edge', 'Longest side', '0', [['0', 'Keep size'], ['2560', '2560 pixels'], ['1920', '1920 pixels'], ['1280', '1280 pixels'], ['800', '800 pixels']]),
+      select('format', 'Save as', 'jpg', [['jpg', 'JPG, works everywhere'], ['webp', 'WebP, smaller']]),
+    ],
+    note: 'Application websites often ask for a photo under 50 or 100 KB. Choose that as the target size.',
   },
   {
     id: 'watermark', icon: 'watermark', group: 'Finish & secure', title: 'Add watermark', action: 'Add watermark',
