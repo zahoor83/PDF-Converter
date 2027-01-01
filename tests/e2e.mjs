@@ -397,11 +397,11 @@ const tests = {
   },
 };
 
-/* ---------- Runner: four at a time ---------- */
+/* ---------- Runner: two at a time, to stay light on small machines ---------- */
 
 const queue = Object.entries(tests).filter(([name]) => name.includes(filter));
 let failed = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: 2 }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const [name, body] = next;
     const started = Date.now();
