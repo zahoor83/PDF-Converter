@@ -1,0 +1,23 @@
+{
+  "name": "zak-pdf",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Private, offline-ready PDF tools that run entirely in the browser.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/unit.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "devDependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "dompurify": "3.5.3",
+    "fflate": "0.8.4",
+    "jspdf": "4.2.1",
+    "mammoth": "1.13.1",
+    "marked": "18.4.5",
+    "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.66.1"
+  }
+}
