@@ -338,14 +338,14 @@ const tests = {
     const page = await open('ocr', async (p) => [file('urdu.png', Buffer.from(await p.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 1000;
-      canvas.height = 300;
+      canvas.height = 700;
       const c = canvas.getContext('2d');
       c.fillStyle = '#fff';
-      c.fillRect(0, 0, 1000, 300);
+      c.fillRect(0, 0, 1000, 700);
       c.fillStyle = '#000';
-      c.font = '70px "Segoe UI", "Noto Naskh Arabic", sans-serif';
+      c.font = '52px "Segoe UI", "Noto Naskh Arabic", sans-serif';
       c.direction = 'rtl';
-      c.fillText('پاکستان زندہ باد', 940, 160);
+      ['پاکستان ایک خوبصورت ملک ہے', 'یہ کتاب میرے پاس موجود ہے', 'ہم سب مل کر کام کرتے ہیں', 'آج موسم بہت اچھا ہے'].forEach((line, i) => c.fillText(line, 940, 130 + i * 140));
       return canvas.toDataURL().split(',')[1];
     }), 'base64'))]);
     await page.selectOption('#option-language', 'urd');
