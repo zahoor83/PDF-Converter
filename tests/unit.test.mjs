@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   UserError, chunkPages, decodeText, extOf, jpegInfo, paginate, parseCSV, parsePageGroups, parsePageRange, safeFilename, stemOf, uniqueNames,
 } from '../js/core/util.js';
+import { findTextOps, removeLine } from '../js/core/content-edit.js';
 
 test('page ranges keep their order and accept open ends', () => {
   assert.deepEqual(parsePageRange('3, 1, 5-7', 10), [2, 0, 4, 5, 6]);
@@ -57,4 +58,30 @@ test('JPEG headers are read', () => {
   const exif = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
   assert.deepEqual(jpegInfo(new Uint8Array([0xff, 0xd8, ...exif, ...sof])), { orientation: 6, components: 3, width: 30, height: 20 });
   assert.equal(jpegInfo(new Uint8Array([1, 2, 3])).components, 0);
+});
+
+const pdfBytes = (text) => new TextEncoder().encode(text);
+const pdfText = (bytes) => new TextDecoder('latin1').decode(bytes);
+const at = (x, y, width, size = 12) => ({ x, y, width, size, angle: 0 });
+
+test('text commands are found through every kind of move', () => {
+  const ops = findTextOps(pdfBytes(`q 2 0 0 2 10 10 cm BT /F1 12 Tf 14 TL 5 5 Td (a \\) b) Tj T* [(c) -20 (d]) ] TJ (e) ' ET Q
+    BI /W 1 ID \x01(Tj EI BT 1 0 0 1 100 200 Tm <41> Tj (next) Tj 3 Tr 0 -20 Td (h) Tj ET`));
+  assert.deepEqual(ops.map((op) => [op.x, op.y]).slice(0, 4), [[20, 20], [20, -8], [20, -36], [100, 200]]);
+  assert.equal(ops[4].leader, ops[3]);
+  assert.deepEqual([ops[5].x, ops[5].y, ops[5].hidden], [100, 180, true]);
+});
+
+test('one line is removed and its neighbours stay', () => {
+  const source = pdfBytes('BT /F1 12 Tf 50 700 Td (Keep) Tj 0 -20 Td (Old ) Tj (words) Tj 200 0 Td (Right) Tj ET');
+  const lines = [at(50, 700, 30), at(50, 680, 60), at(250, 680, 30)];
+  const result = pdfText(removeLine(source, lines[1], [lines[0], lines[2]]).bytes);
+  assert.ok(result.includes('(Keep)') && result.includes('(Right)') && result.includes('200 0 Td'));
+  assert.ok(!/Old|words/.test(result));
+});
+
+test('a line is not removed when its command also draws a neighbour', () => {
+  const source = pdfBytes('BT 50 700 Td [(Name) -9000 (Total)] TJ ET');
+  assert.equal(removeLine(source, at(50, 700, 40), [at(198, 700, 40)]), null);
+  assert.equal(removeLine(source, at(50, 400, 40), []), null);
 });

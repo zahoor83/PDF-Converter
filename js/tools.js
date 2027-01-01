@@ -7,6 +7,8 @@ import {
 import {
   cropPdf, editDetails, fillForm, ocr, pagesPerSheet, pdfToText, redactPdf, signPdf,
 } from './core/pdf-extra.js';
+import { annotatePdf, editText, pdfToLongImage } from './core/pdf-edit.js';
+import { printTool } from './print.js';
 
 const IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'avif'];
 
@@ -26,7 +28,7 @@ const documentOptions = (fontSize) => [
 
 const SELECTABLE = 'The PDF contains real text you can select and search. Urdu, Arabic and other complex scripts keep their correct shape, and are placed as sharp images.';
 
-export const GROUPS = ['Convert', 'Edit & sign', 'Organize', 'Finish & secure'];
+export const GROUPS = ['Convert', 'Edit & sign', 'Manage', 'Organize', 'Finish & secure'];
 
 export const TOOLS = [
   {
@@ -64,6 +66,18 @@ export const TOOLS = [
     ],
   },
   {
+    id: 'pdf-to-long-image', icon: 'long', group: 'Convert', title: 'PDF to long image', action: 'Create long image',
+    description: 'Join all pages into one tall picture for WhatsApp.',
+    accept: ['pdf'], run: pdfToLongImage,
+    options: [
+      { id: 'pages', type: 'text', label: 'Pages', value: '', placeholder: 'All pages, or 1, 3, 5-8' },
+      select('width', 'Width', '1080', [['720', 'Small, 720 pixels'], ['1080', 'Normal, 1080 pixels'], ['1600', 'Sharp, 1600 pixels']]),
+      select('format', 'Format', 'jpg', [['jpg', 'JPG'], ['png', 'PNG']]),
+      check('gap', 'Leave a gap between pages', false),
+    ],
+    note: 'A very long document is saved as several long pictures, because phones cannot open a picture that is too tall.',
+  },
+  {
     id: 'pdf-to-text', icon: 'totext', group: 'Convert', title: 'PDF to text or Word', action: 'Get the text',
     description: 'Take the words out as a TXT or editable DOCX.',
     accept: ['pdf'], multiple: true, run: pdfToText,
@@ -79,6 +93,16 @@ export const TOOLS = [
       select('format', 'Save as', 'pdf', [['pdf', 'Searchable PDF'], ['docx', 'Word document (.docx)'], ['txt', 'Plain text (.txt)']]),
     ],
     note: 'Reading takes a few seconds for each page. Straight, sharp scans give the best result. Printed text works; handwriting does not. The first use loads about 8 MB.',
+  },
+  {
+    id: 'edit-text', icon: 'edit', group: 'Edit & sign', title: 'Edit text', action: 'Save edited PDF',
+    description: 'Change or delete words already in the PDF.',
+    accept: ['pdf'], run: editText, options: [], panel: 'edit',
+  },
+  {
+    id: 'annotate', icon: 'annotate', group: 'Edit & sign', title: 'Annotate PDF', action: 'Save annotated PDF',
+    description: 'Highlight, draw, and add arrows, boxes and comments.',
+    accept: ['pdf'], run: annotatePdf, options: [], panel: 'annotate',
   },
   {
     id: 'sign', icon: 'sign', group: 'Edit & sign', title: 'Sign & add text', action: 'Save signed PDF',
@@ -102,6 +126,12 @@ export const TOOLS = [
     accept: ['pdf'], run: cropPdf, panel: 'crop',
     options: [select('scope', 'Apply to', 'all', [['all', 'Every page'], ['page', 'Only the page shown']])],
     note: 'Cropping hides what is outside the frame but does not delete it. To remove private details use Redact PDF.',
+  },
+  {
+    id: 'print', icon: 'print', group: 'Manage', title: 'Print PDF', action: 'Prepare to print',
+    description: 'Print all pages, or only the ones you need.',
+    accept: ['pdf'], run: printTool,
+    options: [{ id: 'pages', type: 'text', label: 'Pages', value: '', placeholder: 'All pages, or 1, 3, 5-8' }],
   },
   {
     id: 'merge', icon: 'merge', group: 'Organize', title: 'Merge PDFs', action: 'Merge PDFs',

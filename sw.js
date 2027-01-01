@@ -1,12 +1,13 @@
 // App files: network first, so a new deployment shows up at once; cached copy when offline.
 // Vendor files: cache first. Raise VENDOR when anything in /vendor changes.
-const SHELL = 'zakpdf-shell-v1';
+const SHELL = 'zakpdf-shell-v2';
 const VENDOR = 'zakpdf-vendor-v1';
 
 const SHELL_FILES = [
   './', 'manifest.webmanifest', 'css/app.css', 'icons/logo.svg', 'icons/icon-192.png',
   'js/theme.js', 'js/app.js', 'js/ui.js', 'js/icons.js', 'js/tools.js', 'js/pwa.js', 'js/workspace.js', 'js/page-grid.js', 'js/stage.js', 'js/form-panel.js',
-  'js/core/util.js', 'js/core/libs.js', 'js/core/images.js', 'js/core/document.js', 'js/core/pdf.js', 'js/core/pdf-extra.js',
+  'js/page-view.js', 'js/text-editor.js', 'js/annotator.js', 'js/print.js', 'js/files-page.js',
+  'js/core/util.js', 'js/core/libs.js', 'js/core/images.js', 'js/core/document.js', 'js/core/pdf.js', 'js/core/pdf-extra.js', 'js/core/pdf-edit.js', 'js/core/content-edit.js', 'js/core/library.js',
   'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2',
 ];
 const VENDOR_FILES = [

@@ -249,12 +249,12 @@ async function textStamp(text, font = '400 64px "Inter","Segoe UI",system-ui,san
   return toStamp(canvas, { text, w: Math.min(0.85, Math.max(0.03, [...text].length * lineWidth)) });
 }
 
-function textDialog(value, done) {
+export function textDialog(value, done, color) {
   const input = h('input', { id: 'stamp-text', value, maxlength: 120, autocomplete: 'off' });
   const box = dialog('Add text', h('form.stack', { onsubmit: async (event) => {
     event.preventDefault();
     if (!input.value.trim()) return;
-    const stamp = await textStamp(input.value.trim());
+    const stamp = await textStamp(input.value.trim(), undefined, color);
     box.close();
     if (stamp) done(stamp);
   } }, h('div.field', {}, h('label', { htmlFor: 'stamp-text' }, 'Text to place on the page'), input), h('button.button.primary', { type: 'submit' }, 'Add text')));
