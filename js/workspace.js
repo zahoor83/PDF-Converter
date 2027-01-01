@@ -7,6 +7,10 @@ import { canShare, download, h, iconButton, store, toast } from './ui.js';
 import { pageGrid } from './page-grid.js';
 import { stage } from './stage.js';
 import { formPanel } from './form-panel.js';
+import { textEditor } from './text-editor.js';
+import { annotator } from './annotator.js';
+import { pickSaved } from './files-page.js';
+import { addFiles as saveToLibrary } from './core/library.js';
 
 const MIME = {
   pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain;charset=utf-8',
@@ -80,7 +84,7 @@ export function openTool(tool, root, initialFiles) {
         item.pages = doc.numPages;
         const wanted = () => !closed && items.includes(item);
         if (tool.panel && tool.panel !== 'form' && wanted()) {
-          grid = tool.panel === 'pages' ? pageGrid(doc, clearResults) : stage(doc, tool.panel, clearResults);
+          grid = { pages: pageGrid, edit: textEditor, annotate: annotator }[tool.panel]?.(doc, clearResults) ?? stage(doc, tool.panel, clearResults);
           gridHost.replaceChildren(grid.element);
         } else {
           await doc.loadingTask.destroy();
@@ -281,7 +285,7 @@ export function openTool(tool, root, initialFiles) {
       showResults([...new Set(warnings)]);
       if (results.length) {
         const recent = store.get('zakpdf-recent', []);
-        store.set('zakpdf-recent', [{ tool: tool.id, count: results.length, time: Date.now() }, ...recent].slice(0, 5));
+        store.set('zakpdf-recent', [{ tool: tool.id, count: results.length, time: Date.now() }, ...recent].slice(0, 30));
       }
     } catch (error) {
       if (closed) return;
@@ -332,10 +336,21 @@ export function openTool(tool, root, initialFiles) {
     if (results.length) {
       const shareable = canShare(results.map((item) => new File([item.blob], item.name, { type: item.blob.type })));
       const all = h('button.button.small', { type: 'button', onclick: () => saveAll(all) }, 'Download all (ZIP)');
+      const keep = h('button.button.small', { type: 'button', html: icon('folder'), onclick: async () => {
+        keep.disabled = true;
+        try {
+          await saveToLibrary(results.map((item) => new File([item.blob], item.name, { type: item.blob.type })));
+          toast('Saved in My files.');
+        } catch (error) {
+          keep.disabled = false;
+          toast(error instanceof UserError ? error.message : 'The files could not be saved here.', 'error');
+        }
+      } }, 'Save to My files');
       nodes.unshift(h('section.panel.results', {},
         h('div.section-head', {},
           h('h2', {}, results.length === 1 ? 'Your file is ready' : `${results.length} files are ready`),
           shareable && h('button.button.small', { type: 'button', onclick: share, html: icon('share') }, 'Share'),
+          keep,
           results.length > 1 && all),
         h('ul.files', {}, results.map((item) => {
           const ext = extOf(item.name);
@@ -386,12 +401,21 @@ export function openTool(tool, root, initialFiles) {
     },
   }, 'Paste an image');
 
+  const savedButton = h('button.button.small', { type: 'button', html: icon('folder'), onclick: async () => {
+    try {
+      const files = await pickSaved(tool.accept, tool.multiple);
+      if (!closed) addFiles(files);
+    } catch (error) {
+      toast(error instanceof UserError ? error.message : 'My files could not be opened.', 'error');
+    }
+  } }, 'From My files');
+
   /* ---------- Assemble ---------- */
 
   root.replaceChildren(
     h('div.tool-head', {}, h('h1', {}, tool.title), h('p', {}, tool.description)),
     h('div.tool-grid', {},
-      h('div.tool-main', {}, drop, input, pasteButton && h('div', {}, pasteButton), filePanel, gridHost, output),
+      h('div.tool-main', {}, drop, input, h('div.dialog-actions', {}, savedButton, pasteButton || null), filePanel, gridHost, output),
       form),
   );
   renderFiles();
