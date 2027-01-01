@@ -4,6 +4,9 @@ import { documentsToPdf } from './core/document.js';
 import {
   compressPdf, mergePdfs, numberPdf, organizePdf, pdfToImages, protectPdf, splitPdf, unlockPdf, watermarkPdf,
 } from './core/pdf.js';
+import {
+  cropPdf, editDetails, fillForm, ocr, pagesPerSheet, pdfToText, redactPdf, signPdf,
+} from './core/pdf-extra.js';
 
 const IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'avif'];
 
@@ -23,7 +26,7 @@ const documentOptions = (fontSize) => [
 
 const SELECTABLE = 'The PDF contains real text you can select and search. Urdu, Arabic and other complex scripts keep their correct shape, and are placed as sharp images.';
 
-export const GROUPS = ['Convert', 'Organize', 'Finish & secure'];
+export const GROUPS = ['Convert', 'Edit & sign', 'Organize', 'Finish & secure'];
 
 export const TOOLS = [
   {
@@ -61,6 +64,46 @@ export const TOOLS = [
     ],
   },
   {
+    id: 'pdf-to-text', icon: 'totext', group: 'Convert', title: 'PDF to text or Word', action: 'Get the text',
+    description: 'Take the words out as a TXT or editable DOCX.',
+    accept: ['pdf'], multiple: true, run: pdfToText,
+    options: [select('format', 'Save as', 'docx', [['docx', 'Word document (.docx)'], ['txt', 'Plain text (.txt)']])],
+    note: 'Only the text is kept. Images, tables and the page design are not copied. For a scanned PDF use Scan to text.',
+  },
+  {
+    id: 'ocr', icon: 'ocr', group: 'Convert', title: 'Scan to text (OCR)', action: 'Read the text',
+    description: 'Read English and Urdu text from scans and photos.',
+    accept: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'bmp'], multiple: true, run: ocr,
+    options: [
+      select('language', 'Language in the scan', 'eng', [['eng', 'English'], ['urd', 'Urdu'], ['eng+urd', 'English and Urdu']]),
+      select('format', 'Save as', 'pdf', [['pdf', 'Searchable PDF'], ['docx', 'Word document (.docx)'], ['txt', 'Plain text (.txt)']]),
+    ],
+    note: 'Reading takes a few seconds for each page. Straight, sharp scans give the best result. Printed text works; handwriting does not. The first use loads about 8 MB.',
+  },
+  {
+    id: 'sign', icon: 'sign', group: 'Edit & sign', title: 'Sign & add text', action: 'Save signed PDF',
+    description: 'Draw your signature, add text or a date anywhere.',
+    accept: ['pdf'], run: signPdf, options: [], panel: 'sign',
+  },
+  {
+    id: 'fill-form', icon: 'form', group: 'Edit & sign', title: 'Fill PDF form', action: 'Save filled PDF',
+    description: 'Complete form fields and lock the answers.',
+    accept: ['pdf'], run: fillForm, panel: 'form',
+    options: [check('flatten', 'Lock the answers so they cannot be edited', false)],
+  },
+  {
+    id: 'redact', icon: 'redact', group: 'Edit & sign', title: 'Redact PDF', action: 'Remove for good',
+    description: 'Black out private details permanently.',
+    accept: ['pdf'], run: redactPdf, options: [], panel: 'redact',
+  },
+  {
+    id: 'crop', icon: 'crop', group: 'Edit & sign', title: 'Crop PDF', action: 'Crop PDF',
+    description: 'Trim wide margins or keep one part of the page.',
+    accept: ['pdf'], run: cropPdf, panel: 'crop',
+    options: [select('scope', 'Apply to', 'all', [['all', 'Every page'], ['page', 'Only the page shown']])],
+    note: 'Cropping hides what is outside the frame but does not delete it. To remove private details use Redact PDF.',
+  },
+  {
     id: 'merge', icon: 'merge', group: 'Organize', title: 'Merge PDFs', action: 'Merge PDFs',
     description: 'Join several PDFs in the order you choose.',
     accept: ['pdf'], multiple: true, min: 2, run: mergePdfs, options: [],
@@ -79,7 +122,16 @@ export const TOOLS = [
   {
     id: 'organize', icon: 'organize', group: 'Organize', title: 'Organize pages', action: 'Save PDF',
     description: 'Reorder, rotate and delete pages by sight.',
-    accept: ['pdf'], run: organizePdf, options: [], pageGrid: true,
+    accept: ['pdf'], run: organizePdf, options: [], panel: 'pages',
+  },
+  {
+    id: 'pages-per-sheet', icon: 'sheets', group: 'Organize', title: 'Pages per sheet', action: 'Create sheets',
+    description: 'Print 2, 4 or 9 pages on each sheet of paper.',
+    accept: ['pdf'], run: pagesPerSheet,
+    options: [
+      select('count', 'Pages on each sheet', '2', [['2', '2'], ['4', '4'], ['9', '9']]),
+      pageSize(), check('border', 'Draw a border around each page', true),
+    ],
   },
   {
     id: 'compress', icon: 'compress', group: 'Finish & secure', title: 'Compress PDF', action: 'Compress PDF',
@@ -129,6 +181,17 @@ export const TOOLS = [
     accept: ['pdf'], multiple: true, run: unlockPdf, acceptsLocked: true,
     options: [{ id: 'password', type: 'password', label: 'Current password', value: '', autocomplete: 'off' }],
     note: 'Use this only for documents you are allowed to unlock.',
+  },
+  {
+    id: 'details', icon: 'details', group: 'Finish & secure', title: 'Document details', action: 'Save details',
+    description: 'Set the title and author, or remove hidden details.',
+    accept: ['pdf'], multiple: true, run: editDetails,
+    options: [
+      { id: 'title', type: 'text', label: 'Title', value: '' },
+      { id: 'author', type: 'text', label: 'Author', value: '' },
+      { id: 'subject', type: 'text', label: 'Subject', value: '' },
+    ],
+    note: 'Old details, including the name of the program that made the file, are replaced. Leave a box empty to remove that detail.',
   },
 ];
 

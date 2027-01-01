@@ -7,7 +7,7 @@ import { UserError, chunkPages, dateStamp, jpegInfo, parsePageGroups, parsePageR
 
 export class LockedError extends UserError {}
 
-async function openForEdit(file, password) {
+export async function openForEdit(file, password) {
   const { PDFDocument } = await loadPdfLib();
   const bytes = new Uint8Array(await file.arrayBuffer());
   try {
@@ -65,7 +65,7 @@ async function copyInto(target, source, indexes) {
   for (const page of await target.copyPages(source, indexes)) target.addPage(page);
 }
 
-const suffix = (file, text) => `${stemOf(file.name)}-${text}.pdf`;
+export const suffix = (file, text) => `${stemOf(file.name)}-${text}.pdf`;
 
 /* ---------- Organise ---------- */
 
@@ -128,7 +128,7 @@ export async function organizePdf({ files: [file], plan }) {
 /* ---------- Drawing on pages ---------- */
 
 /** The page as the reader sees it, and a converter from that view to PDF coordinates. */
-function viewOf(page) {
+export function viewOf(page) {
   const box = page.getCropBox();
   const angle = ((page.getRotation().angle % 360) + 360) % 360;
   const sideways = angle === 90 || angle === 270;

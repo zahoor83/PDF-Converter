@@ -39,6 +39,7 @@ const script = (file, pick) =>
 export const loadPdfLib = () => script('pdf-lib.min.js', () => window.PDFLib);
 export const loadJsPDF = () => script('jspdf.umd.min.js', () => window.jspdf?.jsPDF);
 export const loadMammoth = () => script('mammoth.browser.min.js', () => window.mammoth);
+export const loadTesseract = () => script('tesseract/tesseract.min.js', () => window.Tesseract);
 export const loadMarked = () => once('marked', () => import('../../vendor/marked.esm.js'));
 export const loadPurify = () => once('purify', async () => (await import('../../vendor/purify.es.js')).default);
 export const loadZip = () => once('zip', () => import('../../vendor/fflate.js'));

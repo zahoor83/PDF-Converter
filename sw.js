@@ -5,14 +5,16 @@ const VENDOR = 'zakpdf-vendor-v1';
 
 const SHELL_FILES = [
   './', 'manifest.webmanifest', 'css/app.css', 'icons/logo.svg', 'icons/icon-192.png',
-  'js/theme.js', 'js/app.js', 'js/ui.js', 'js/icons.js', 'js/tools.js', 'js/pwa.js', 'js/workspace.js', 'js/page-grid.js',
-  'js/core/util.js', 'js/core/libs.js', 'js/core/images.js', 'js/core/document.js', 'js/core/pdf.js',
+  'js/theme.js', 'js/app.js', 'js/ui.js', 'js/icons.js', 'js/tools.js', 'js/pwa.js', 'js/workspace.js', 'js/page-grid.js', 'js/stage.js', 'js/form-panel.js',
+  'js/core/util.js', 'js/core/libs.js', 'js/core/images.js', 'js/core/document.js', 'js/core/pdf.js', 'js/core/pdf-extra.js',
   'vendor/fonts/inter.woff2', 'vendor/fonts/fraunces.woff2',
 ];
 const VENDOR_FILES = [
   'pdf-lib.min.js', 'jspdf.umd.min.js', 'mammoth.browser.min.js', 'marked.esm.js', 'purify.es.js', 'fflate.js',
   'pdfjs/pdf.min.js', 'pdfjs/pdf.worker.min.js', 'fonts/coverage.js',
   'fonts/sans-regular.ttf', 'fonts/sans-bold.ttf', 'fonts/sans-italic.ttf', 'fonts/sans-bolditalic.ttf', 'fonts/mono-regular.ttf',
+  'tesseract/tesseract.min.js', 'tesseract/worker.min.js', 'tesseract/tesseract-core-simd-lstm.wasm.js',
+  'tesseract/lang/eng.traineddata.gz', 'tesseract/lang/urd.traineddata.gz',
   'pdfjs/wasm/openjpeg.wasm', 'pdfjs/wasm/jbig2.wasm', 'pdfjs/wasm/qcms_bg.wasm',
   'pdfjs/standard_fonts/LiberationSans-Regular.ttf', 'pdfjs/standard_fonts/LiberationSans-Bold.ttf',
 ].map((file) => `vendor/${file}`);

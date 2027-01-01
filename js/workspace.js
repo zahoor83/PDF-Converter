@@ -5,8 +5,13 @@ import { LockedError, openForView } from './core/pdf.js';
 import { loadZip } from './core/libs.js';
 import { canShare, download, h, iconButton, store, toast } from './ui.js';
 import { pageGrid } from './page-grid.js';
+import { stage } from './stage.js';
+import { formPanel } from './form-panel.js';
 
-const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+const MIME = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', txt: 'text/plain;charset=utf-8',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
 const LARGE = 150 * 1024 * 1024;
 
 export function openTool(tool, root, initialFiles) {
@@ -68,15 +73,27 @@ export function openTool(tool, root, initialFiles) {
   /** Read page counts one at a time and report damaged or locked files before the work starts. */
   async function inspect(added) {
     for (const item of added) {
+      if (extOf(item.file.name) !== 'pdf') continue;
       if (closed || !items.includes(item)) continue;
       try {
         const doc = await openForView(item.file);
         item.pages = doc.numPages;
-        if (tool.pageGrid && !closed && items.includes(item)) {
-          grid = pageGrid(doc, clearResults);
+        const wanted = () => !closed && items.includes(item);
+        if (tool.panel && tool.panel !== 'form' && wanted()) {
+          grid = tool.panel === 'pages' ? pageGrid(doc, clearResults) : stage(doc, tool.panel, clearResults);
           gridHost.replaceChildren(grid.element);
-        } else await doc.loadingTask.destroy();
+        } else {
+          await doc.loadingTask.destroy();
+          if (tool.panel === 'form') {
+            const panel = await formPanel(item.file, clearResults);
+            if (wanted()) {
+              grid = panel;
+              gridHost.replaceChildren(grid.element);
+            }
+          }
+        }
       } catch (error) {
+        if (!(error instanceof UserError)) console.error(error);
         if (error instanceof LockedError && tool.acceptsLocked) item.pages = 'locked';
         else item.error = error instanceof UserError ? error.message : 'This file could not be read.';
       }
@@ -89,7 +106,7 @@ export function openTool(tool, root, initialFiles) {
       URL.revokeObjectURL(item.url);
       urls.delete(item.url);
     }
-    if (tool.pageGrid) {
+    if (tool.panel) {
       grid?.destroy();
       grid = null;
       gridHost.replaceChildren();
@@ -215,7 +232,7 @@ export function openTool(tool, root, initialFiles) {
     optionHost.hidden = controls.every(({ element }) => element.hidden);
   }
   function renderRun() {
-    run.disabled = Boolean(job) || items.length < (tool.min ?? 1) || items.some((item) => item.error) || (tool.pageGrid && !grid);
+    run.disabled = Boolean(job) || items.length < (tool.min ?? 1) || items.some((item) => item.error) || (tool.panel && !grid);
   }
 
   /* ---------- Running ---------- */

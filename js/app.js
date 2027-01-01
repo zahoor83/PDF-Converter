@@ -61,7 +61,7 @@ function routeFiles(files) {
   const exts = new Set(files.map((file) => extOf(file.name)));
   const fits = (tool) => [...exts].every((ext) => tool.accept.includes(ext));
   const pdfs = [...exts].every((ext) => ext === 'pdf');
-  const tool = pdfs ? toolById(files.length > 1 ? 'merge' : 'organize') : TOOLS.find(fits);
+  const tool = pdfs ? toolById(files.length > 1 ? 'merge' : 'sign') : TOOLS.find(fits);
   if (!tool) {
     toast(exts.has('doc') ? 'Old .doc files are not supported. Save the file as .docx first.' : 'These files do not fit one tool together. Add one kind of file at a time.', 'error');
     return;
