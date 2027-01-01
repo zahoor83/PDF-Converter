@@ -86,10 +86,10 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 40px 40
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 9px 18px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; transition: background-color .15s, border-color .15s; }
 .button:hover:not(:disabled) { border-color: var(--ink); background: var(--surface-2); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.button.primary:hover:not(:disabled) { filter: brightness(1.18); }
+.button.primary:hover:not(:disabled) { background: #a80f15; border-color: #a80f15; }
 .button:disabled { opacity: .5; }
 .button.install { background: var(--brand); border-color: var(--brand); color: #fff; }
-.button.install:hover { background: #a80f15; border-color: #a80f15; }
+.button.install:hover:not(:disabled) { background: #a80f15; border-color: #a80f15; }
 .button.small { min-height: 40px; padding: 6px 14px; font-size: .9rem; }
 .button.wide { width: 100%; }
 .icon-button { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: .9rem; }
@@ -200,7 +200,7 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 40px 40
 .stage-box.crop { outline: 2px solid var(--brand); box-shadow: 0 0 0 4000px rgb(20 20 25 / .5); }
 .handle { position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; border-radius: 50%; background: #2f6fd6; border: 3px solid #fff; cursor: nwse-resize; touch-action: none; }
 .crop .handle { right: 2px; bottom: 2px; background: var(--brand); }
-.stage-remove { position: absolute; top: -13px; right: -13px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #24262b; color: #fff; font-size: .62rem; }
+.stage-remove { position: absolute; top: -32px; right: -13px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #24262b; color: #fff; font-size: .62rem; }
 .pad { width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; touch-action: none; cursor: crosshair; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -231,6 +231,7 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 40px 40
   .footer { padding-inline: 16px; }
   .offline { padding-inline: 16px; }
   .hero { padding: 26px 20px; gap: 24px; }
+  .hero .button.install { display: none; } /* the top bar already has one */
   .quick { min-height: 150px; }
   .drop { min-height: 180px; }
   .group-title { margin-top: 30px; }

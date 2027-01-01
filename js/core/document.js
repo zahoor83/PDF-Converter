@@ -421,7 +421,8 @@ export async function htmlToPdf(html, { title, options, signal, warnings = [], o
     const left = margin * PX_TO_PT;
     const top = margin * PX_TO_PT;
     const X = (x) => left + x * unit;
-    const on = (page) => (item) => item.top >= page.start - 0.6 && item.top < page.end - 0.6;
+    // Tight headings can reach slightly above the first line, so the first page has no upper limit.
+    const on = (page) => (item) => (page === pages[0] || item.top >= page.start - 0.6) && (page === pages.at(-1) || item.top < page.end - 0.6);
 
     for (const [index, page] of pages.entries()) {
       signal.throwIfAborted();

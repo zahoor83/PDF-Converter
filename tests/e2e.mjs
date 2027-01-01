@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
-import PDFLib from '@cantoo/pdf-lib';
+import * as PDFLib from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { serve } from '../scripts/serve.mjs';
 
@@ -262,7 +262,6 @@ const tests = {
     await page.getByRole('button', { name: 'Add text', exact: true }).last().click();
     await page.waitForFunction(() => document.querySelectorAll('.stage-box').length === 2);
     const [{ bytes }] = await run(page);
-    // Draw the result and compare the ink with where the preview showed the signature.
     await page.screenshot({ path: 'test-results/sign-preview.png', fullPage: true });
     assert.ok(bytes.length > 3000);
     return page;
@@ -335,6 +334,26 @@ const tests = {
     assert.match((await text(bytes))[0], /Invoice number 4821/);
     return page;
   },
+  async 'ocr: Urdu text'() {
+    const page = await open('ocr', async (p) => [file('urdu.png', Buffer.from(await p.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 300;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, 1000, 300);
+      c.fillStyle = '#000';
+      c.font = '70px "Segoe UI", "Noto Naskh Arabic", sans-serif';
+      c.direction = 'rtl';
+      c.fillText('پاکستان زندہ باد', 940, 160);
+      return canvas.toDataURL().split(',')[1];
+    }), 'base64'))]);
+    await page.selectOption('#option-language', 'urd');
+    await page.selectOption('#option-format', 'txt');
+    const [{ bytes }] = await run(page, { timeout: 60_000 });
+    assert.match(bytes.toString('utf8'), /پاکستان/);
+    return page;
+  },
   async 'damaged and wrong files are explained'() {
     const page = await open('merge', [file('broken.pdf', Buffer.from('not a pdf')), file('ok.pdf', await makePdf(1))]);
     await page.waitForSelector('.file-meta.bad');
@@ -364,7 +383,10 @@ const tests = {
     await page.waitForSelector('dialog .steps');
     await page.click('dialog .icon-button');
     await page.evaluate(() => navigator.serviceWorker.controller.postMessage('cache-all'));
-    await page.waitForFunction(async () => (await (await caches.open('zakpdf-vendor-v1')).keys()).length >= 24, null, { timeout: 30_000 });
+    for (let i = 0; (await page.evaluate(async () => (await (await caches.open('zakpdf-vendor-v1')).keys()).length)) < 24; i++) {
+      assert.ok(i < 60, 'every tool is stored for offline use');
+      await page.waitForTimeout(250);
+    }
     await context.setOffline(true);
     await page.goto(`${origin}/#/merge`);
     await page.reload();

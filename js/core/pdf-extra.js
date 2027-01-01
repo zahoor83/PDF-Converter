@@ -271,12 +271,15 @@ export async function ocr({ files, options, progress, signal }) {
 /* ---------- Pages per sheet ---------- */
 
 export async function pagesPerSheet({ files: [file], options }) {
-  const { PDFDocument, degrees } = await loadPdfLib();
+  const { PDFDocument, degrees, rgb } = await loadPdfLib();
   const source = await openForEdit(file);
   const output = await PDFDocument.create();
   const perSheet = Number(options.count);
-  const landscape = perSheet === 2;
-  const [cols, rows] = { 2: [2, 1], 4: [2, 2], 9: [3, 3] }[perSheet];
+  const first = viewOf(source.getPage(0));
+  const wide = first.width > first.height;
+  // Two upright pages sit side by side; two wide ones are stacked. Larger grids follow the page shape.
+  const landscape = perSheet === 2 ? !wide : wide;
+  const [cols, rows] = { 2: wide ? [1, 2] : [2, 1], 4: [2, 2], 9: [3, 3] }[perSheet];
   let [width, height] = PAGE_SIZES_MM[options.pageSize].map(mmToPt);
   if (landscape) [width, height] = [height, width];
   const gap = 14;
@@ -298,7 +301,7 @@ export async function pagesPerSheet({ files: [file], options }) {
     // Turning a page clockwise moves its origin to another corner of the cell.
     const [ox, oy] = { 0: [0, 0], 90: [0, h], 180: [w, h], 270: [w, 0] }[view.angle] ?? [0, 0];
     sheet.drawPage(embedded, { x: x + ox, y: y + oy, width: crop.width * scale, height: crop.height * scale, rotate: degrees(-view.angle) });
-    if (options.border) sheet.drawRectangle({ x, y, width: w, height: h, borderWidth: 0.6, opacity: 0, borderOpacity: 0.5 });
+    if (options.border) sheet.drawRectangle({ x, y, width: w, height: h, borderWidth: 0.6, borderColor: rgb(0.6, 0.6, 0.62) });
   }
   return { outputs: [{ name: suffix(file, `${perSheet}-per-sheet`), bytes: await output.save() }] };
 }
