@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ZaK PDF">
-  <rect width="64" height="64" rx="14" fill="#14203a"/>
-  <path d="M17 10h21l11 11v33H17z" fill="#fbfaf6"/>
-  <path d="M38 10l11 11H38z" fill="#c99a3b"/>
-  <path d="M24 27h18v4.6L31.4 43H42v5H23.5v-4.6L34 32H24z" fill="#14203a"/>
+  <rect width="64" height="64" rx="14" fill="#c8171e"/>
+  <path d="M16 8h22l11 11v37H16z" fill="#fff"/>
+  <path d="M38 8l11 11H38z" fill="#f2b3b5"/>
+  <path d="M23 19h11v3.6L27.6 31H34v4H22.6v-3.6L29 23h-6z" fill="#c8171e"/>
+  <path d="M10 39h44v12H10z" fill="#8f0d13"/>
+  <path d="M19 41.5h4.2a2.9 2.9 0 010 5.8H21v1.7h-2zm2 1.9v2h1.9a1 1 0 000-2zM28.5 41.5h3.2a3.750 3.750 0 010 7.5h-3.2zm2 1.9v3.7h1.1a1.850 1.850 0 000-3.7zM38.5 41.5H45v1.9h-4.5v1.3h3.9v1.8h-3.9V49h-2z" fill="#fff"/>
 </svg>

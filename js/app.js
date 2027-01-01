@@ -102,7 +102,7 @@ function dashboard() {
       h('div', {},
         h('h1', {}, 'Your PDF desk, private by design'),
         h('p', {}, 'Convert, organize and secure documents right on this device. Nothing is uploaded, there is no account, and there is no limit.'),
-        h('button.button.gold', { type: 'button', 'data-install': true, html: icon('install') }, 'Install app')),
+        h('button.button.install', { type: 'button', 'data-install': true, html: icon('install') }, 'Install app')),
       quickDrop()),
     ...GROUPS.map((group) =>
       h('section', {}, h('h2.group-title', {}, group),
